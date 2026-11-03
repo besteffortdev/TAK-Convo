@@ -1,7 +1,7 @@
 # 05 — The Conversations fork
 
 `:conversations` is built from **besteffortdev/conversation**
-(<https://github.com/besteffortdev/conversation>, release `2.20.4-fork.7`, commit `9be8a6c7`),
+(<https://github.com/besteffortdev/conversation>, release `2.20.4-fork.8`, commit `e69f0f94`),
 a fork of **Conversations 2.20.4**
 (<https://codeberg.org/iNPUTmice/Conversations>, tag `2.20.4`, commit `bf3269cd`), GPLv3. That
 base adds, on top of 2.20.4:
@@ -41,7 +41,7 @@ tools/fork-diff.sh --stat          # changed files
 tools/fork-diff.sh > fork.patch    # unified diff, paths upstream/... and fork/...
 ```
 
-As of 2026-10-31 (moved to besteffortdev/conversation `2.20.4-fork.7`) it is **57 modified files,
+As of 2026-11-03 (moved to besteffortdev/conversation `2.20.4-fork.8`) it is **57 modified files,
 2 added files, 4 removed files** (the two flavor manifests and the base's app config schema,
 section P; 149 hunks), and the patch applies cleanly to the base. Every code change carries a
 `TAKCONVO` comment: `grep -rn TAKCONVO conversations/src`. When GitHub is unreachable,
@@ -80,7 +80,7 @@ Upstream's app `build.gradle` became a `com.android.library` build:
 
 - no `applicationId`, `versionCode`, `versionName`, signing or app-only settings. `BuildConfig`
   fields the code reads are declared by hand: `APP_NAME` = `TAK Convo`,
-  `VERSION_NAME` = `2.20.4-fork.7+takconvo` (the base's release tag: update it with the base),
+  `VERSION_NAME` = `2.20.4-fork.8+takconvo` (the base's release tag: update it with the base),
   `VERSION_CODE`, `APPLICATION_ID`, `PRIVACY_POLICY`. The
   `app_name` and `applicationId` string resources are set the same way.
 - `compileSdk 36` instead of 37. AGP 8.13 is the newest AGP the ATAK `takdev` Gradle plugin
@@ -406,7 +406,7 @@ Conversations APIs the plugin (`app/`) uses directly:
 The same steps move `:conversations` to a newer commit of besteffortdev/conversation (new
 features there, or that fork merging a newer upstream release), or to another base.
 
-1. **Read what changed** between the current base (`9be8a6c7`) and the target commit: the
+1. **Read what changed** between the current base (`e69f0f94`) and the target commit: the
    base's commits, and upstream's changelog if it merged a newer release. Look for changes to
    the files in the tables above, to `XmppConnectionService`'s lifecycle, to dependencies, and
    for new windows, dialogs or popups that measure the activity's window (section P).

@@ -24,6 +24,9 @@ user's TAK identity.
   contact, on ATAK's Contacts button and on the TAK Convo button. Message notifications are off
   by default, as the Conversations app on the device, signed in to the same account, notifies;
   turned on, they (reply, mark as read) bring ATAK up on the chat when tapped.
+- **Radio mesh operators**: with the SAMessage Openfire plugin's contact feed, the ATAK contacts
+  that are operators on a radio mesh (relayed by a TAK Server) get an XMPP connector too; their
+  chats keep their history through callsign changes ([docs/12](docs/12-mesh-contacts.md)).
 - **On ATAK's map**: locations in chats become markers on the map; sharing a location sends
   ATAK's position or a point tapped on the map; MGRS and lat/lon written in messages are links
   to the map; a chat's **Show on map** finds the TAK user. GeoChat-style quick messages can sit
@@ -209,7 +212,8 @@ docs/                     design and maintenance documentation
 [docs/README.md](docs/README.md): architecture, the embedded engine, provisioning and trust, the
 activity host, the Conversations fork, ATAK's runtime, development and testing, ATAK contacts
 and notifications, the code guidelines (error handling, logging, style), and what we learned
-embedding a full Android app in ATAK ([docs/11](docs/11-findings.md)).
+embedding a full Android app in ATAK ([docs/11](docs/11-findings.md)), and radio mesh
+operators through SAMessage ([docs/12](docs/12-mesh-contacts.md)).
 
 ## License
 

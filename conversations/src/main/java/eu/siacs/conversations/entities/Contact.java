@@ -163,6 +163,10 @@ public class Contact implements ListItem, Blockable, MucOptions.IdentifiableUser
                 return displayName;
             }
         }
+        final String meshName = eu.siacs.conversations.utils.TakConvoCompat.meshName(jid);
+        if (meshName != null) {
+            return meshName; // TAKCONVO: a mesh operator's callsign
+        }
         if (Config.X509_VERIFICATION && !TextUtils.isEmpty(this.commonName)) {
             return this.commonName;
         } else if (!TextUtils.isEmpty(this.systemName)) {

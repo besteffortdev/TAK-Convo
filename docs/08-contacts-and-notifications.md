@@ -107,6 +107,12 @@ TakConvoPlugin.openChat(address):
 XMPP users who aren't TAK users don't appear in ATAK's contacts; they are in Conversations'
 own chat list.
 
+Operators on a radio mesh whom a TAK Server relays are ATAK contacts without an XMPP address.
+With the SAMessage Openfire plugin's contact feed, `MeshContacts` gives them a connector of the
+plugin's own type, `connector.takconvo.mesh`, which `XmppContacts` handles like the XMPP
+connector: same tap, unread count, and a presence dot from the feed (on the air green, off the
+air yellow). See [12](12-mesh-contacts.md).
+
 ### Group chats
 
 A group chat has no TAK user, so the plugin adds a contact of its own for each open one

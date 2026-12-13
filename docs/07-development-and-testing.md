@@ -327,7 +327,7 @@ adb shell am broadcast -a com.atakmap.android.takconvo.DEBUG_SHOW_CHAT
 
 | Tag | From |
 |---|---|
-| `TakConvo.Plugin`, `.XmppEngine`, `.Nicknames`, `.Trust`, `.Settings`, `.AppConfig`, `.Host`, `.Contacts`, `.PendingIntents`, `.Notifications`, `.Debug` | the plugin (`.Settings`: also rejected `takconvo_conversations_*` values; `.AppConfig`: rejected managed values, from ATAK's process, and the provider, from the plugin's `:appconfig`) |
+| `TakConvo.Plugin`, `.XmppEngine`, `.Nicknames`, `.Trust`, `.Settings`, `.AppConfig`, `.Host`, `.Contacts`, `.Mesh`, `.PendingIntents`, `.Notifications`, `.Debug` | the plugin (`.Settings`: also rejected `takconvo_conversations_*` values; `.AppConfig`: rejected managed values, from ATAK's process, and the provider, from the plugin's `:appconfig`) |
 | `tak convo` | Conversations (its `Config.LOGTAG` is the app name) |
 | `AndroidRuntime` | crashes; `adb logcat -b crash` keeps them after the main buffer rolls |
 
@@ -556,7 +556,24 @@ After an upstream merge, a dependency change or a change to the host:
       `DEBUG_APP_CONFIG` without extras: "no managed configuration", the managed keys are gone
       (with the domain: `NO_DOMAIN`, the account disabled), the CA file deleted. Set the backed-up
       values back with `DEBUG_SET_PREF` and delete `managed_config`.
-21. `adb logcat -b crash` is empty.
+21. Radio mesh operators ([12](12-mesh-contacts.md)), against an Openfire with SAMessage 0.5.0 or
+    later, its contact feed and one-to-one chat on, a TAK Server relaying the mesh, and a radio
+    on the mesh. `adb logcat -s TakConvo.Mesh` (debug builds log each batch). Back up
+    `no_backup/takconvo_plugin/mesh_contacts` if it exists. Work through the contract's own
+    checklist ([12](12-mesh-contacts.md#9-checklist)); in particular:
+    - with the feed off: "no mesh contact feed for this account", the contacts unchanged;
+    - with it on: "mesh contact feed at ...", then the complete list. A relayed operator's
+      contact has an "XMPP (mesh)" connector (its default), with a green dot, or yellow off the
+      air; tapping it opens a chat named by the callsign. A message reaches the radio, the
+      reply lands in the same chat, and the delivered and read receipts arrive;
+    - reconnect (airplane mode briefly): a resumed session logs nothing; a new one logs a batch
+      "since ..." (changes only). An ATAK restart: the same, from the stored version;
+    - change the radio's callsign: one push, the chat keeps its history and takes the new name,
+      the connector shows the new address, and a reply still lands there;
+    - an ATAK contact that advertises its own XMPP address keeps its XMPP connector and gets no
+      mesh connector;
+    - turn the feed off on the server: after the next connection the mesh connectors are gone.
+22. `adb logcat -b crash` is empty.
 
 ## Gotchas
 

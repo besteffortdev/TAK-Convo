@@ -20,6 +20,7 @@ import com.atakmap.android.maps.MapView;
 import com.atakmap.android.takconvo.plugin.Guard;
 import com.atakmap.android.takconvo.plugin.R;
 import com.atakmap.android.takconvo.plugin.config.XmppSettings;
+import com.atakmap.android.takconvo.plugin.contacts.MeshConnector;
 import com.atakmap.android.util.ATAKUtilities;
 import com.atakmap.coremap.log.Log;
 import com.google.common.collect.ImmutableSet;
@@ -108,17 +109,25 @@ public final class AtakIntegration implements TakConvoCompat.Atak {
         if (contacts == null) {
             return null;
         }
-        // ATAK gives a TAK user's contact an XMPP connector when its SA has the address
+        // ATAK gives a TAK user's contact an XMPP connector when its SA has the address, and
+        // the plugin gives a mesh operator's contact a mesh connector
         for (final Contact contact : contacts.getAllContacts()) {
-            final Connector xmpp = contact instanceof IndividualContact
-                    ? ((IndividualContact) contact).getConnector(XmppConnector.CONNECTOR_TYPE)
-                    : null;
-            if (xmpp == null || !wanted.equalsIgnoreCase(xmpp.getConnectionString())) {
+            if (!(contact instanceof IndividualContact)) {
+                continue;
+            }
+            final IndividualContact individual = (IndividualContact) contact;
+            final Connector xmpp = individual.getConnector(XmppConnector.CONNECTOR_TYPE);
+            final Connector mesh = individual.getConnector(MeshConnector.CONNECTOR_TYPE);
+            final boolean advertised = xmpp != null
+                    && wanted.equalsIgnoreCase(xmpp.getConnectionString());
+            if (!advertised && (mesh == null
+                    || !wanted.equalsIgnoreCase(mesh.getConnectionString()))) {
                 continue;
             }
             // a TAK user's contact has its marker's uid, which the root group indexes
             final MapItem item = mapView.getRootGroup().deepFindUID(contact.getUid());
-            if (item != null && wanted.equalsIgnoreCase(item.getMetaString(XMPP_META, null))) {
+            if (item != null && (!advertised
+                    || wanted.equalsIgnoreCase(item.getMetaString(XMPP_META, null)))) {
                 return item;
             }
         }

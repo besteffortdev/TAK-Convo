@@ -8,7 +8,11 @@ import android.text.Spannable;
 import android.text.Spanned;
 import android.text.style.URLSpan;
 import de.gultsch.common.MiniUri;
+import eu.siacs.conversations.entities.Account;
+import eu.siacs.conversations.xml.Element;
 import eu.siacs.conversations.xmpp.Jid;
+import im.conversations.android.xmpp.model.stanza.Iq;
+import im.conversations.android.xmpp.model.stanza.Stanza;
 import java.io.File;
 import java.util.List;
 import javax.net.ssl.X509TrustManager;
@@ -135,6 +139,81 @@ public final class TakConvoCompat {
 
     public static Atak atak() {
         return EMBEDDED ? ATAK : null;
+    }
+
+    /**
+     * Operators of an ATAK radio mesh, whom an XMPP component of the server bridges. A chat with
+     * one is kept under a stable address of theirs, so it survives a callsign change. Called on
+     * the service's threads.
+     */
+    public interface Mesh {
+        /** Takes a contact feed push; false if it isn't one, for an error answer. */
+        boolean push(Account account, Iq packet);
+
+        /** The chat address of an operator's address, or null if it isn't one or is already. */
+        Jid chatAddress(Jid address);
+
+        /** Where to send what is for a chat address, or null to leave it. */
+        Jid destination(Jid chatAddress);
+
+        /** The callsign of a chat address, or null if it isn't one. */
+        String name(Jid chatAddress);
+    }
+
+    public static volatile Mesh MESH = null;
+
+    /** Messages hold other messages: carbons, archive results. */
+    private static final int MAX_FORWARD_DEPTH = 4;
+
+    private static Mesh mesh() {
+        return EMBEDDED ? MESH : null;
+    }
+
+    /** Whether the plugin took the push; it is then answered with a result. */
+    public static boolean meshPush(final Account account, final Iq packet) {
+        final Mesh mesh = mesh();
+        return mesh != null && mesh.push(account, packet);
+    }
+
+    /** Gives a received message, and those it forwards, the operators' chat addresses. */
+    public static void meshInbound(final Element message) {
+        final Mesh mesh = mesh();
+        if (mesh != null) {
+            toChatAddresses(mesh, message, 0);
+        }
+    }
+
+    private static void toChatAddresses(final Mesh mesh, final Element element, final int depth) {
+        if (element instanceof im.conversations.android.xmpp.model.stanza.Message message) {
+            final Jid from = mesh.chatAddress(message.getFrom());
+            if (from != null) {
+                message.setFrom(from);
+            }
+            final Jid to = mesh.chatAddress(message.getTo());
+            if (to != null) {
+                message.setTo(to);
+            }
+        }
+        if (depth < MAX_FORWARD_DEPTH) {
+            for (final Element child : element.getChildren()) {
+                toChatAddresses(mesh, child, depth + 1);
+            }
+        }
+    }
+
+    /** Sends a message for a chat address to the operator's current address. */
+    public static void meshOutbound(final Stanza packet) {
+        final Mesh mesh = mesh();
+        final Jid to = mesh == null ? null : mesh.destination(packet.getTo());
+        if (to != null) {
+            packet.setTo(to);
+        }
+    }
+
+    /** The callsign of a chat address, or null. */
+    public static String meshName(final Jid address) {
+        final Mesh mesh = mesh();
+        return mesh == null || address == null ? null : mesh.name(address);
     }
 
     /** Links the positions written in a message to ATAK's map, where no other link is. */

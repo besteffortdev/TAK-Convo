@@ -25,6 +25,7 @@ import com.atakmap.android.maps.MapView;
 import com.atakmap.android.preference.AtakPreferences;
 import com.atakmap.android.takconvo.plugin.config.XmppSettings;
 import com.atakmap.android.takconvo.plugin.contacts.GroupChatSends;
+import com.atakmap.android.takconvo.plugin.contacts.MeshContacts;
 import com.atakmap.android.takconvo.plugin.contacts.XmppContacts;
 import com.atakmap.android.takconvo.plugin.debug.DebugReceiver;
 import com.atakmap.android.takconvo.plugin.map.AtakIntegration;
@@ -85,6 +86,7 @@ public class TakConvoPlugin implements IPlugin, XmppEngine.Listener, AccountView
 
     private XmppEngine engine;
     private XmppContacts contacts;
+    private MeshContacts meshContacts;
     private MapLocations mapLocations;
     private ChatSender chatSender;
     private GroupChatSends groupChatSends;
@@ -166,6 +168,13 @@ public class TakConvoPlugin implements IPlugin, XmppEngine.Listener, AccountView
             } catch (final RuntimeException | LinkageError e) {
                 Log.e(TAG, "unable to join ATAK's contacts", e);
                 contacts = null;
+            }
+            try {
+                meshContacts = new MeshContacts(pluginContext, engine);
+                meshContacts.start();
+            } catch (final RuntimeException | LinkageError e) {
+                Log.e(TAG, "unable to give mesh operators their XMPP addresses", e);
+                meshContacts = null;
             }
             try {
                 startMapIntegration(atakContext);
@@ -289,6 +298,10 @@ public class TakConvoPlugin implements IPlugin, XmppEngine.Listener, AccountView
         AtakBroadcast.getInstance().unregisterReceiver(showReceiver);
         ToolsPreferenceFragment.unregister(TakConvoPreferenceFragment.TOOL_KEY);
         stopMapIntegration();
+        if (meshContacts != null) {
+            meshContacts.stop();
+            meshContacts = null;
+        }
         if (contacts != null) {
             contacts.stop();
             contacts = null;

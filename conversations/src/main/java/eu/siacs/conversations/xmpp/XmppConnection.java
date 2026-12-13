@@ -2664,6 +2664,7 @@ public class XmppConnection implements Runnable {
     }
 
     public void sendMessagePacket(final im.conversations.android.xmpp.model.stanza.Message packet) {
+        eu.siacs.conversations.utils.TakConvoCompat.meshOutbound(packet); // TAKCONVO
         this.sendPacket(packet);
     }
 

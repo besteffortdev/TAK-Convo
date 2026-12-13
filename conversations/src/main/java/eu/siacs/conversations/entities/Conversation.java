@@ -143,6 +143,10 @@ public class Conversation extends AbstractEntity
         if (conversation.getContact().isOwnServer()) {
             return false;
         }
+        if (eu.siacs.conversations.utils.TakConvoCompat.meshName(conversation.getAddress())
+                != null) {
+            return false; // TAKCONVO: GeoChat carries no OMEMO
+        }
         return conversation.isSingleOrPrivateAndNonAnonymous()
                 || conversation.attributes.formerlyPrivateNonAnonymous();
     }

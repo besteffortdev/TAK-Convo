@@ -17,6 +17,7 @@ closely; the class named at the top of each section is the reference.
 | 09 | [Code guidelines](09-code-guidelines.md) | error handling, logging without user data, Android dos and don'ts, style, comments, with sources |
 | 10 | [ATAK map integration](10-atak-map-integration.md) | locations on ATAK's map, positions in messages, quick messages, Show on map, TAK Convo in ATAK's Send dialog, imports into ATAK |
 | 11 | [Findings](11-findings.md) | what we learned embedding a full Android app in ATAK: the platform, running activities in another app's window, server and provisioning, notifications and contacts, maintenance, security |
+| 12 | [Radio mesh operators](12-mesh-contacts.md) | chatting with operators on an ATAK radio mesh through the SAMessage Openfire plugin: its contact feed, chat addresses that survive callsign changes, the mesh connector, and the contract with the server |
 
 `user_manual/` holds the end-user manual (Typst) from the ATAK plugin template; it is not
 written yet.

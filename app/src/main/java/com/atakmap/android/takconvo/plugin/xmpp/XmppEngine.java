@@ -82,6 +82,7 @@ public final class XmppEngine {
     private final AtomicBoolean dispatchPending = new AtomicBoolean();
     private final Runnable dispatchTask = this::dispatch;
     private final CallsignNicknames nicknames;
+    private final MeshFeed meshFeed;
     /**
      * The service's changes. Not a UI listener: Conversations would think it is always on
      * screen, keep the client state active and silence notifications.
@@ -272,6 +273,11 @@ public final class XmppEngine {
 
         nicknames = new CallsignNicknames(this.atakContext, context, service, mainHandler,
                 this::getAccount);
+        // before the accounts connect: chats with operators are kept by the stored feed
+        meshFeed = new MeshFeed(this.atakContext, mainHandler, this::getAccount,
+                this::dispatchChanged);
+        meshFeed.start();
+        TakConvoCompat.MESH = meshFeed;
         pendingIntents = new EmbeddedPendingIntents(this.atakContext, context);
         pendingIntents.register();
         TakConvoCompat.PENDING_INTENTS = pendingIntents;
@@ -369,6 +375,8 @@ public final class XmppEngine {
         // provisioning, dispatches, nickname syncs: they would act on a stopped service
         mainHandler.removeCallbacksAndMessages(null);
         nicknames.stop();
+        meshFeed.stop();
+        TakConvoCompat.MESH = null;
         if (atakContext instanceof Application) {
             ((Application) atakContext).unregisterActivityLifecycleCallbacks(resumeCallbacks);
         }
@@ -908,6 +916,14 @@ public final class XmppEngine {
         }
     }
 
+    /** The radio mesh operators of the account's mesh contact feed; empty without one. */
+    public MeshMapping.Snapshot getMeshContacts() {
+        final Account account = getAccount();
+        final MeshMapping.Snapshot mesh = meshFeed.snapshot();
+        return account != null && mesh.isFor(MeshFeed.key(account)) ? mesh
+                : MeshMapping.Snapshot.EMPTY;
+    }
+
     public List<Conversation> getConversations() {
         return service.getConversations();
     }
@@ -939,6 +955,7 @@ public final class XmppEngine {
         }
         // e.g. the account came online: the callsign can be published now
         Guard.run(TAG, "set the callsign as nickname", nicknames::sync);
+        Guard.run(TAG, "follow the mesh contact feed", meshFeed::sync);
         for (final Listener l : listeners) {
             Guard.run(TAG, "update " + l.getClass().getSimpleName(), l::onXmppStateChanged);
         }

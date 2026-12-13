@@ -212,6 +212,7 @@ public class MessageParser extends AbstractParser
 
     @Override
     public void accept(final im.conversations.android.xmpp.model.stanza.Message original) {
+        eu.siacs.conversations.utils.TakConvoCompat.meshInbound(original); // TAKCONVO
         final var originalFrom = original.getFrom();
         final var account = this.getAccount();
         if (handleErrorMessage(account, original)) {

@@ -16,6 +16,7 @@ import com.atakmap.android.navigation.models.NavButtonModel;
 import com.atakmap.android.takconvo.plugin.Guard;
 import com.atakmap.android.takconvo.plugin.R;
 import com.atakmap.android.takconvo.plugin.SensitiveLog;
+import com.atakmap.android.takconvo.plugin.xmpp.MeshMapping;
 import com.atakmap.android.takconvo.plugin.xmpp.XmppEngine;
 import com.atakmap.coremap.log.Log;
 
@@ -32,9 +33,10 @@ import java.util.Locale;
 import java.util.Map;
 
 /**
- * TAK Convo in ATAK's contacts: handles the XMPP connector of TAK users (opens the chat, gives
- * unread counts and presence), lists the open group chats as contacts, and badges the toolbar
- * button. Features are answered from snapshots, as ATAK asks from several threads. See docs/08.
+ * TAK Convo in ATAK's contacts: handles the XMPP connector of TAK users and the mesh connector
+ * of radio mesh operators (opens the chat, gives unread counts and presence), lists the open
+ * group chats as contacts, and badges the toolbar button. Features are answered from snapshots,
+ * as ATAK asks from several threads. See docs/08 and 12.
  */
 public final class XmppContacts extends ContactConnectorManager.ContactConnectorHandler
         implements XmppEngine.Listener {
@@ -154,6 +156,12 @@ public final class XmppContacts extends ContactConnectorManager.ContactConnector
                                 status(contact.getShownStatus()));
                     }
                 }
+                // off the air: still reachable, messages wait for them
+                final MeshMapping.Snapshot mesh = engine.getMeshContacts();
+                for (final MeshMapping.Operator operator : mesh.current()) {
+                    newPresence.put(mesh.chatAddress(operator), operator.isOnAir()
+                            ? Contact.UpdateStatus.CURRENT : Contact.UpdateStatus.STALE);
+                }
             } catch (final RuntimeException e) {
                 // e.g. the connection being replaced; the next change retries
                 Log.w(TAG, "unable to read unread counts and presence", e);
@@ -235,7 +243,8 @@ public final class XmppContacts extends ContactConnectorManager.ContactConnector
 
     @Override
     public boolean isSupported(final String connectorType) {
-        return XmppConnector.CONNECTOR_TYPE.equals(connectorType);
+        return XmppConnector.CONNECTOR_TYPE.equals(connectorType)
+                || MeshConnector.CONNECTOR_TYPE.equals(connectorType);
     }
 
     @Override

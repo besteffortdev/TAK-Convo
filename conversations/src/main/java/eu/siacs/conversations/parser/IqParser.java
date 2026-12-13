@@ -336,6 +336,8 @@ public class IqParser extends AbstractParser implements Consumer<Iq> {
             this.getManager(JingleManager.class).deliverIbbPacket(packet);
         } else if (packet.hasExtension(Push.class)) {
             this.getManager(UnifiedPushManager.class).push(packet);
+        } else if (eu.siacs.conversations.utils.TakConvoCompat.meshPush(getAccount(), packet)) {
+            this.connection.sendResultFor(packet); // TAKCONVO: mesh contact feed
         } else {
             this.connection.sendErrorFor(packet, new Condition.FeatureNotImplemented());
         }

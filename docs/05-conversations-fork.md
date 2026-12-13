@@ -41,9 +41,10 @@ tools/fork-diff.sh --stat          # changed files
 tools/fork-diff.sh > fork.patch    # unified diff, paths upstream/... and fork/...
 ```
 
-As of 2026-11-03 (moved to besteffortdev/conversation `2.20.4-fork.8`) it is **57 modified files,
-2 added files, 4 removed files** (the two flavor manifests and the base's app config schema,
-section P; 149 hunks), and the patch applies cleanly to the base. Every code change carries a
+As of 2026-12-13 (on besteffortdev/conversation `2.20.4-fork.8`, with the mesh operators'
+hooks, section Q) it is **61 modified files, 2 added files, 4 removed files** (the two flavor
+manifests and the base's app config schema, section P; 153 hunks), and the patch applies
+cleanly to the base. Every code change carries a
 `TAKCONVO` comment: `grep -rn TAKCONVO conversations/src`. When GitHub is unreachable,
 `UPSTREAM_DIR=<a checkout of the base> tools/fork-diff.sh` compares with a local clone.
 `UPSTREAM_URL=https://codeberg.org/iNPUTmice/Conversations.git tools/fork-diff.sh 2.20.4`
@@ -378,6 +379,23 @@ dead weight.
 | `java/eu/siacs/conversations/services/AppConfigService.java` | `start()` and `stop()` do nothing when `TakConvoCompat.EMBEDDED`: no reading, no preference lock, no receiver. |
 | `res/xml/app_restrictions.xml`, `res/values/fork_app_config.xml` | **Not imported.** |
 
+### Q. Radio mesh operators
+
+The SAMessage Openfire plugin gives radio mesh operators XMPP addresses whose bare part follows
+their callsign. Their chats are kept under a stable chat address instead (their resource at the
+component), translated at the edges ([12](12-mesh-contacts.md#chat-addresses)). Each change
+calls `TakConvoCompat.MESH`, null outside ATAK and until the plugin finds a feed, so the fork
+behaves as upstream there.
+
+| File | Change |
+|---|---|
+| `java/eu/siacs/conversations/utils/TakConvoCompat.java` | Interface `Mesh` (`push`, `chatAddress`, `destination`, `name`), hook `MESH`, helpers `meshPush`, `meshInbound` (a message and the messages it forwards, to 4 levels), `meshOutbound`, `meshName`. |
+| `java/eu/siacs/conversations/parser/IqParser.java` | `acceptPush`: an IQ set `meshPush` takes is answered with an empty result, before the `feature-not-implemented` error. |
+| `java/eu/siacs/conversations/parser/MessageParser.java` | `accept`: `meshInbound(original)` first, before errors, carbons and archive results are unwrapped. |
+| `java/eu/siacs/conversations/xmpp/XmppConnection.java` | `sendMessagePacket`: `meshOutbound(packet)`. |
+| `java/eu/siacs/conversations/entities/Contact.java` | `getDisplayName`: `meshName(jid)` when set, after the own account's name. |
+| `java/eu/siacs/conversations/entities/Conversation.java` | `suitableForOmemoByDefault`: false for a chat address. |
+
 ## What the plugin relies on
 
 An upstream update can also break the plugin without touching a fork change. These are the
@@ -397,6 +415,7 @@ Conversations APIs the plugin (`app/`) uses directly:
 | `map/ChatSender` | `XmppConnectionService.attachFileToConversation(conversation, uri, type)` (a Guava `ListenableFuture`), `encryptIfNeededAndSend(message)`, `Message(conversation, body, encryption)`, `Conversation.getNextEncryption`/`getName`/`getStatus`/`getLatestMessage`/`getMode`/`getAddress` |
 | `contacts/GroupChatSends` | `Conversation.getMode` (`MODE_MULTI`), `getStatus` (`STATUS_ARCHIVED`), `getAddress`, `getAccount` |
 | `map/AtakIntegration` | `TakConvoCompat.Atak` and `Coordinates` (section M) |
+| `xmpp/MeshFeed` | `TakConvoCompat.Mesh` (section Q). `Iq` (`Type`, `TIMEOUT`, `getErrorCondition`, `findChild`), `Element` (`addChild`, `getChildren`, `getName`, `getAttribute`, `setAttribute`), that an unknown child element is parsed as a plain `Element`. `XmppConnection.sendIqPacket(iq, callback, false)`, whose callback gets a `TIMEOUT` IQ on disconnection; `getLastSessionEstablished()` changing on a new session, not on a resumed one. `Account.getDomain`, `getJid`, `getXmppConnection`, `isOnlineAndConnected`. `Jid.of`, `getLocal`, `getDomain`, `getResource` |
 | `debug/DebugReceiver` | `Message(conversation, body, ENCRYPTION_NONE, STATUS_RECEIVED)`, `markUnread`, `Conversation.add`, `XmppConnectionService.createMessageAsync`, `getNotificationService().push`, `updateConversationUi` |
 | `ui/AccountView` | layout `activity_edit_account` and its view ids (`toolbar`, `editor`, `avater`, `account_jid(_layout)`, `account_password(_layout)` and that they share a parent, `save_button`, `cancel_button`, `stats`, `account_main_layout`, and the ids it hides), string `account_status_connecting`, `Account.State` and `getReadableId()`, style `Theme.Conversations3.Dark`, `AxolotlService`, `UIHelper`, `XmppConnection` and its managers (`Blocking`, `Carbons`, `ClientStateIndication`, `ExternalServiceDiscovery`, `HttpUpload`, `MessageArchive`, `Pep`, `Roster`) |
 | `ui/host/EmbeddedActivityHost` | activity class names (the `SUPPORTED` and `FLOATING` lists, `ui.activity.SettingsActivity`, `EditAccountActivity`, `ManageAccountActivity`), `ConversationsActivity.ACTION_VIEW_CONVERSATION` / `EXTRA_CONVERSATION`, styles `Theme.Conversations3` and `Theme.Conversations3.Dialog`, `BaseActivity.embeddedContent` |

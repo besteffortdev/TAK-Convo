@@ -166,3 +166,16 @@ What we learned embedding a full Android app in ATAK, roughly in the order it bi
     only a running process of the package about changes, so the plugin reads it again each time
     ATAK comes to the front
     ([03](03-provisioning-and-trust.md#managed-configuration-mdm)).
+
+## Radio mesh operators
+
+43. **ATAK removes a contact's XMPP connector whenever its beacon has no `xmppUsername`**
+    (`ContactListDetailHandler`), so a connector a plugin adds of that type vanishes with the
+    next beacon. A connector type of the plugin's own, with the plugin's handler registered for
+    it, is left alone; at the same priority as XMPP it is the contact's default over GeoChat
+    ([12](12-mesh-contacts.md#ataks-contacts)).
+44. **Conversations keys one-to-one chats by bare address.** An address whose bare part follows
+    a callsign would split a chat on every rename, and two operators with one callsign would
+    share one. A stable address of the plugin's making, translated where stanzas come in and go
+    out, keeps them apart and whole without touching how Conversations stores chats
+    ([12](12-mesh-contacts.md#chat-addresses)).

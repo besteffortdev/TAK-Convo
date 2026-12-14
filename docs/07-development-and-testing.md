@@ -565,7 +565,10 @@ After an upstream merge, a dependency change or a change to the host:
     - with it on: "mesh contact feed at ...", then the complete list. A relayed operator's
       contact has an "XMPP (mesh)" connector (its default), with a green dot, or yellow off the
       air; tapping it opens a chat named by the callsign. A message reaches the radio, the
-      reply lands in the same chat, and the delivered and read receipts arrive;
+      reply lands in the same chat, and the delivered and read receipts arrive. "N mesh
+      operators in the feed, M among the contacts" counts them;
+    - the operator's marker: radial › contact has its XMPP button lit, still after the next
+      beacons, and it opens the same chat;
     - reconnect (airplane mode briefly): a resumed session logs nothing; a new one logs a batch
       "since ..." (changes only). An ATAK restart: the same, from the stored version;
     - change the radio's callsign: one push, the chat keeps its history and takes the new name,

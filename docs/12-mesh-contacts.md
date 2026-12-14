@@ -111,12 +111,20 @@ MeshConnector: XMPP icon, priority 2 (as XMPP, above GeoChat), so the contact's 
 
 `XmppContacts` handles both connector types the same way: a tap opens the chat at the chat
 address, the unread count is that chat's, and presence comes from the feed: **on the air
-green, off the air yellow** (reachable, messages wait for them). The marker's contact menu has
-no XMPP button for them (ATAK shows it from the marker's `xmppUsername`), but a chat's **Show
-on map** finds them through the mesh connector.
+green, off the air yellow** (reachable, messages wait for them). A chat's **Show on map**
+finds them through the mesh connector.
 
-Nothing is written into ATAK's contacts' CoT: the connectors exist in this ATAK only, while
-the plugin runs.
+The marker's contact menu (radial › contact) enables its XMPP button from the marker's
+`xmppUsername` metadata, which ATAK sets from each beacon or removes. `MeshContacts` puts the
+chat address there and listens to that key: when a beacon removes it, the listener puts it back
+at once, on ATAK's CoT thread, before the menu can read it. A beacon with an address of its own
+keeps it. The button broadcasts `com.atakmap.xmppAction` with that address, which reaches
+`handleContact` as a `connector.xmpp` and opens the chat.
+
+Nothing is written into ATAK's contacts' CoT: the connectors and the marker metadata exist in
+this ATAK only, while the plugin runs (`ContactListDetailHandler.toCotDetail` writes nothing
+back). Release builds log the counts only: "N mesh operators in the feed, M among the
+contacts".
 
 ### Not done, or different from the contract
 

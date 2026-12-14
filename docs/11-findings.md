@@ -179,3 +179,9 @@ What we learned embedding a full Android app in ATAK, roughly in the order it bi
     share one. A stable address of the plugin's making, translated where stanzas come in and go
     out, keeps them apart and whole without touching how Conversations stores chats
     ([12](12-mesh-contacts.md#chat-addresses)).
+45. **The map's contact menu lights its XMPP button from the marker's `xmppUsername`
+    metadata, not from the contact's connectors**, and ATAK removes that metadata on every beacon
+    without one. A plugin can keep it with a metadata listener on that key (`MapItem.
+    addOnMetadataChangedListener`): ATAK calls it synchronously from `removeMetaData`, so the
+    value is back before the menu reads it. `toCotDetail` writes nothing back, so it stays on
+    this device ([12](12-mesh-contacts.md#ataks-contacts)).

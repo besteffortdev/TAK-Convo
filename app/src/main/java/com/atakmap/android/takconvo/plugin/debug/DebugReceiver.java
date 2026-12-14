@@ -7,6 +7,7 @@ import android.content.Intent;
 import android.content.IntentFilter;
 import android.os.Bundle;
 
+import androidx.annotation.Nullable;
 import androidx.core.content.ContextCompat;
 
 import com.atakmap.android.contact.Connector;
@@ -79,7 +80,8 @@ import java.util.List;
  *
  * # contacts; the JID defaults to this device's own (the self chat)
  * adb shell am broadcast -a com.atakmap.android.takconvo.DEBUG_FAKE_CONTACT \
- *     [--es jid J] [--es callsign C]
+ *     [--es jid J] [--es callsign C] [--es uid U]
+ *     (--ez mesh true: no XMPP address, as a radio mesh operator's beacon relayed by a TAK Server)
  * adb shell am broadcast -a com.atakmap.android.takconvo.DEBUG_REMOVE_FAKE_CONTACT
  * adb shell am broadcast -a com.atakmap.android.takconvo.DEBUG_OPEN_CONTACT
  * adb shell am broadcast -a com.atakmap.android.takconvo.DEBUG_DUMP_CONTACT
@@ -225,8 +227,10 @@ public final class DebugReceiver extends BroadcastReceiver {
                         new Intent(TakConvoPlugin.ACTION_CHAT_BACK));
                 return;
             case ACTION_FAKE_CONTACT:
-                fakeJid = orSelf(intent.getStringExtra("jid"));
-                injectFakeContact(fakeJid, MoreObjects.firstNonNull(
+                fakeJid = intent.getBooleanExtra("mesh", false) ? null
+                        : orSelf(intent.getStringExtra("jid"));
+                injectFakeContact(MoreObjects.firstNonNull(intent.getStringExtra("uid"), FAKE_UID),
+                        fakeJid, MoreObjects.firstNonNull(
                         intent.getStringExtra("callsign"), "XMPP Test"));
                 return;
             case ACTION_REMOVE_FAKE_CONTACT:
@@ -503,16 +507,13 @@ public final class DebugReceiver extends BroadcastReceiver {
         return account.getJid().asBareJid().toString();
     }
 
-    /** Dispatches locally the SA of a TAK user advertising an XMPP address. */
-    private static void injectFakeContact(final String jid, final String callsign) {
-        if (jid == null) {
-            Log.w(TAG, "no JID for the fake contact");
-            return;
-        }
+    /** Dispatches locally the SA of a TAK user, advertising an XMPP address unless it's null. */
+    private static void injectFakeContact(final String uid, @Nullable final String jid,
+            final String callsign) {
         final CoordinatedTime now = new CoordinatedTime();
         final GeoPoint center = MapView.getMapView().getCenterPoint().get();
         final CotEvent event = new CotEvent();
-        event.setUID(FAKE_UID);
+        event.setUID(uid);
         event.setType("a-f-G-U-C");
         event.setHow("m-g");
         event.setTime(now);
@@ -524,7 +525,9 @@ public final class DebugReceiver extends BroadcastReceiver {
         final CotDetail contact = new CotDetail("contact");
         contact.setAttribute("callsign", callsign);
         contact.setAttribute("endpoint", "*:-1:stcp");
-        contact.setAttribute("xmppUsername", jid);
+        if (jid != null) {
+            contact.setAttribute("xmppUsername", jid);
+        }
         detail.addChild(contact);
         final CotDetail group = new CotDetail("__group");
         group.setAttribute("name", "Cyan");
@@ -532,7 +535,8 @@ public final class DebugReceiver extends BroadcastReceiver {
         detail.addChild(group);
         event.setDetail(detail);
         CotMapComponent.getInternalDispatcher().dispatch(event);
-        Log.d(TAG, "injected fake contact " + callsign + " with XMPP address " + jid);
+        Log.d(TAG, "injected fake contact " + callsign + " (" + uid + ") with XMPP address "
+                + jid);
     }
 
     /** Stores and notifies a message as if received from {@code from}. */

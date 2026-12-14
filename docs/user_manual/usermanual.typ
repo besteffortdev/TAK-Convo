@@ -90,7 +90,8 @@ Calls (audio and video) are not available inside ATAK.
 - Unread messages show on the contact, on ATAK's Contacts button and on the TAK Convo button.
 - Your group chats are listed in ATAK's contacts too, with the group icon.
 - On the map, a TAK user's radial menu › contact › *XMPP* opens the chat.
-- Radio mesh operators have an *XMPP (mesh)* entry when your server offers it.
+- Radio mesh operators have an *XMPP (mesh)* entry when your server offers it, and an *XMPP*
+  button in their radial menu › contact.
 ]
 
 #tak-slide[

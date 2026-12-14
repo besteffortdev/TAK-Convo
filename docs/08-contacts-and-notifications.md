@@ -111,7 +111,8 @@ Operators on a radio mesh whom a TAK Server relays are ATAK contacts without an 
 With the SAMessage Openfire plugin's contact feed, `MeshContacts` gives them a connector of the
 plugin's own type, `connector.takconvo.mesh`, which `XmppContacts` handles like the XMPP
 connector: same tap, unread count, and a presence dot from the feed (on the air green, off the
-air yellow). See [12](12-mesh-contacts.md).
+air yellow). Their markers get the chat address as `xmppUsername`, kept there across beacons,
+so the map's contact menu has its XMPP button too. See [12](12-mesh-contacts.md).
 
 ### Group chats
 

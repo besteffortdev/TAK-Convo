@@ -198,3 +198,12 @@ What we learned embedding a full Android app in ATAK, roughly in the order it bi
     mesh operator is never in the roster, so their chat showed `3f2a9c1d@mesh…` and not BLAZER. The
     server's feed vouches for them, so a chat address is never a stranger
     ([12](12-mesh-contacts.md#chat-addresses)).
+
+## Connections
+
+48. **Conversations waits 12 seconds for each server address that doesn't answer**, and tries
+    direct TLS on 5223 before 5222. Behind firewalls that let only 5222 through and drop the
+    rest, a login with IPv4 and IPv6 addresses waited about 25 seconds, on every login: the
+    address that worked was stored, but tried last. The base (`2.20.4-fork.9`) now tries it
+    first, so only the first login is slow. Setting the host and port in the plugin's settings
+    also skips the lookup altogether.

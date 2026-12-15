@@ -222,7 +222,9 @@ The JVM tests cover the plugin's plain logic, where a mistake sends credentials 
 trusts what it shouldn't: the server identity and its approval (`ServerIdentityTest`), the MDM's
 values in the preferences and their lock (`AppConfigTest`), the XMPP address and the TAK server
 the credentials come from (`XmppSettingsTest`), Conversations' settings from `.pref` files
-(`ConversationsSettingsTest`), and positions in messages (`CoordinateFinderTest`). They run on
+(`ConversationsSettingsTest`), positions in messages (`CoordinateFinderTest`), the mesh contact
+feed (`MeshMappingTest`) and the fork's mesh address rewrites on stanzas as parsed
+(`MeshInboundTest`). They run on
 the JVM: Android's classes are stubs that return defaults (`unitTests.returnDefaultValues`),
 `org.json` is the real one, ATAK's come from the SDK's `main.jar`, and `FakePreferences` stands
 in for `SharedPreferences`. What needs a device (the panes, the engine, the provider) is in the

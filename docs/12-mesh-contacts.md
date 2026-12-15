@@ -20,7 +20,7 @@ Conversations keeps a one-to-one chat under the contact's bare address. An opera
 address follows their callsign, and two operators with one callsign share it, so the chat would
 split on a rename and two operators would share a chat. TAK Convo keeps each operator's chat
 under a **chat address** made of their resource, which hashes their UID and never changes:
-`3f2a9c1d@mesh.example.org` for `blazer@mesh.example.org/3f2a9c1d`. Five one-line fork hooks
+`3f2a9c1d@mesh.example.org` for `blazer@mesh.example.org/3f2a9c1d`. Six one-line fork hooks
 (`TakConvoCompat.Mesh`, set by `MeshFeed`) translate at the edges:
 
 ```text
@@ -32,8 +32,10 @@ sent message (chat, receipts, markers, chat states):              # XmppConnecti
     to <resource>@<component>  ->  <operator's current jid>/<resource>
 contact name:                                                      # Contact.getDisplayName
     <resource>@<component>  ->  the operator's callsign
-new chat's encryption:                                             # Conversation
+new chat's encryption, stranger:                                   # Conversation
     a chat address never defaults to OMEMO (GeoChat can't carry it)
+    a chat address is never a stranger (Conversations would name it by its address and not
+    notify): the server's feed vouches for it
 IQ set from the component with <contacts xmlns=urn:x-samessage:mesh-contacts:0>:  # IqParser
     handed to MeshFeed, answered with an empty result (an error would unsubscribe us)
 ```

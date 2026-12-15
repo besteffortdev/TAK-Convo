@@ -185,3 +185,16 @@ What we learned embedding a full Android app in ATAK, roughly in the order it bi
     addOnMetadataChangedListener`): ATAK calls it synchronously from `removeMetaData`, so the
     value is back before the menu reads it. `toCotDetail` writes nothing back, so it stays on
     this device ([12](12-mesh-contacts.md#ataks-contacts)).
+46. **A received stanza's attributes are read-only.** Conversations' `XmlReader` gives each
+    element an `ImmutableMap`, so `setFrom`/`setTo` on a parsed message throw
+    `UnsupportedOperationException`. On the connection's thread that kills ATAK, and the archive
+    catch-up fetches the same message on every start. A hook that rewrites a stanza first gives
+    it a copy (`setAttributes(new HashMap<>(...))`), as upstream does where it edits parsed
+    elements (`MeshInboundTest`).
+47. **Conversations treats a chat with someone outside the roster as a stranger's** until the
+    user has sent something there (`Conversation.isWithStranger`). It then names the chat by the
+    bare address rather than the contact's name, as a guard against a faked name. It also
+    notifies only if "notifications from strangers" is on, and shows an add-or-block banner. A
+    mesh operator is never in the roster, so their chat showed `3f2a9c1d@mesh…` and not BLAZER. The
+    server's feed vouches for them, so a chat address is never a stranger
+    ([12](12-mesh-contacts.md#chat-addresses)).

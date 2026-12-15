@@ -14,6 +14,7 @@ import eu.siacs.conversations.xmpp.Jid;
 import im.conversations.android.xmpp.model.stanza.Iq;
 import im.conversations.android.xmpp.model.stanza.Stanza;
 import java.io.File;
+import java.util.HashMap;
 import java.util.List;
 import javax.net.ssl.X509TrustManager;
 
@@ -186,10 +187,13 @@ public final class TakConvoCompat {
     private static void toChatAddresses(final Mesh mesh, final Element element, final int depth) {
         if (element instanceof im.conversations.android.xmpp.model.stanza.Message message) {
             final Jid from = mesh.chatAddress(message.getFrom());
+            final Jid to = mesh.chatAddress(message.getTo());
+            if (from != null || to != null) {
+                writable(message);
+            }
             if (from != null) {
                 message.setFrom(from);
             }
-            final Jid to = mesh.chatAddress(message.getTo());
             if (to != null) {
                 message.setTo(to);
             }
@@ -206,8 +210,14 @@ public final class TakConvoCompat {
         final Mesh mesh = mesh();
         final Jid to = mesh == null ? null : mesh.destination(packet.getTo());
         if (to != null) {
+            writable(packet);
             packet.setTo(to);
         }
+    }
+
+    /** The parser hands out stanzas with read-only attributes: writing them would throw. */
+    private static void writable(final Element element) {
+        element.setAttributes(new HashMap<>(element.getAttributes()));
     }
 
     /** The callsign of a chat address, or null. */

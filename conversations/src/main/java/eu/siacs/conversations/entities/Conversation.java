@@ -1076,6 +1076,8 @@ public class Conversation extends AbstractEntity
                 && !contact.isSelf()
                 && !(contact.getAddress().isDomainJid()
                         && JidHelper.isQuicksyDomain(contact.getAddress()))
+                && eu.siacs.conversations.utils.TakConvoCompat.meshName(contact.getAddress())
+                        == null // TAKCONVO: the server's feed vouches for mesh operators
                 && sentMessagesCount() == 0;
     }
 

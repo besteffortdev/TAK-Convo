@@ -43,7 +43,7 @@ tools/fork-diff.sh > fork.patch    # unified diff, paths upstream/... and fork/.
 
 As of 2026-12-13 (on besteffortdev/conversation `2.20.4-fork.8`, with the mesh operators'
 hooks, section Q) it is **61 modified files, 2 added files, 4 removed files** (the two flavor
-manifests and the base's app config schema, section P; 153 hunks), and the patch applies
+manifests and the base's app config schema, section P; 154 hunks), and the patch applies
 cleanly to the base. Every code change carries a
 `TAKCONVO` comment: `grep -rn TAKCONVO conversations/src`. When GitHub is unreachable,
 `UPSTREAM_DIR=<a checkout of the base> tools/fork-diff.sh` compares with a local clone.
@@ -389,12 +389,12 @@ behaves as upstream there.
 
 | File | Change |
 |---|---|
-| `java/eu/siacs/conversations/utils/TakConvoCompat.java` | Interface `Mesh` (`push`, `chatAddress`, `destination`, `name`), hook `MESH`, helpers `meshPush`, `meshInbound` (a message and the messages it forwards, to 4 levels), `meshOutbound`, `meshName`. |
+| `java/eu/siacs/conversations/utils/TakConvoCompat.java` | Interface `Mesh` (`push`, `chatAddress`, `destination`, `name`), hook `MESH`, helpers `meshPush`, `meshInbound` (a message and the messages it forwards, to 4 levels), `meshOutbound`, `meshName`. Both rewrites first copy the stanza's attributes: the parser's are read-only. |
 | `java/eu/siacs/conversations/parser/IqParser.java` | `acceptPush`: an IQ set `meshPush` takes is answered with an empty result, before the `feature-not-implemented` error. |
 | `java/eu/siacs/conversations/parser/MessageParser.java` | `accept`: `meshInbound(original)` first, before errors, carbons and archive results are unwrapped. |
 | `java/eu/siacs/conversations/xmpp/XmppConnection.java` | `sendMessagePacket`: `meshOutbound(packet)`. |
 | `java/eu/siacs/conversations/entities/Contact.java` | `getDisplayName`: `meshName(jid)` when set, after the own account's name. |
-| `java/eu/siacs/conversations/entities/Conversation.java` | `suitableForOmemoByDefault`: false for a chat address. |
+| `java/eu/siacs/conversations/entities/Conversation.java` | `suitableForOmemoByDefault`: false for a chat address. `isWithStranger`: false for a chat address, so the chat has the callsign for a name, notifies without "notifications from strangers" and has no add-or-block banner. |
 
 ## What the plugin relies on
 

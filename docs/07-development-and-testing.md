@@ -113,7 +113,9 @@ tools/tpp-package.sh 5.8.0            # one version
 ```
 
 Each zip holds the working tree as it is, from a temporary git index, so nothing is staged.
-Commit first: uncommitted changes make the version `<commit>-wip`, unless they are only in
+For submission ZIP requests, commit all changes first, check that the working tree is clean,
+then generate the archives. Verify that both use the new commit before submitting.
+Uncommitted changes make the version `<commit>-wip`, unless they are only in
 files the zip leaves out (below). Each zip:
 - sets `atakVersion` (the TPP builds the default);
 - writes `takVersionName` (the commit) and `takStaticVersion` (the version code: the packaging

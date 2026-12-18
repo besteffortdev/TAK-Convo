@@ -207,3 +207,9 @@ What we learned embedding a full Android app in ATAK, roughly in the order it bi
     address that worked was stored, but tried last. The base (`2.20.4-fork.9`) now tries it
     first, so only the first login is slow. Setting the host and port in the plugin's settings
     also skips the lookup altogether.
+
+49. **Switching VPN profiles can change routes and DNS without changing the network.**
+    Starting with `2.20.4-fork.10`, the service waits two seconds after the last VPN update,
+    clears the resolver cache and retries enabled accounts that are offline or unreachable.
+    Connected accounts stay online. Losing the VPN or stopping the service cancels the
+    pending retry.

@@ -1,7 +1,7 @@
 # 05 — The Conversations fork
 
 `:conversations` is built from **besteffortdev/conversation**
-(<https://github.com/besteffortdev/conversation>, release `2.20.4-fork.9`, commit `72fcb074`),
+(<https://github.com/besteffortdev/conversation>, release `2.20.4-fork.10`, commit `e9196f94`),
 a fork of **Conversations 2.20.4**
 (<https://codeberg.org/iNPUTmice/Conversations>, tag `2.20.4`, commit `bf3269cd`), GPLv3. That
 base adds, on top of 2.20.4:
@@ -44,10 +44,9 @@ tools/fork-diff.sh --stat          # changed files
 tools/fork-diff.sh > fork.patch    # unified diff, paths upstream/... and fork/...
 ```
 
-As of 2026-12-15 (on besteffortdev/conversation `2.20.4-fork.9`, with the mesh operators'
+As of 2026-12-18 (on besteffortdev/conversation `2.20.4-fork.10`, with the mesh operators'
 hooks, section Q) it is **61 modified files, 2 added files, 4 removed files** (the two flavor
-manifests and the base's app config schema, section P; 154 hunks), and the patch applies
-cleanly to the base. Every code change carries a
+manifests and the base's app config schema, section P). Every code change carries a
 `TAKCONVO` comment: `grep -rn TAKCONVO conversations/src`. When GitHub is unreachable,
 `UPSTREAM_DIR=<a checkout of the base> tools/fork-diff.sh` compares with a local clone.
 `UPSTREAM_URL=https://codeberg.org/iNPUTmice/Conversations.git tools/fork-diff.sh 2.20.4`
@@ -84,7 +83,7 @@ Upstream's app `build.gradle` became a `com.android.library` build:
 
 - no `applicationId`, `versionCode`, `versionName`, signing or app-only settings. `BuildConfig`
   fields the code reads are declared by hand: `APP_NAME` = `TAK Convo`,
-  `VERSION_NAME` = `2.20.4-fork.9+takconvo` (the base's release tag: update it with the base),
+  `VERSION_NAME` = `2.20.4-fork.10+takconvo` (the base's release tag: update it with the base),
   `VERSION_CODE`, `APPLICATION_ID`, `PRIVACY_POLICY`. The
   `app_name` and `applicationId` string resources are set the same way.
 - `compileSdk 36` instead of 37. AGP 8.13 is the newest AGP the ATAK `takdev` Gradle plugin
@@ -151,7 +150,7 @@ flag `TakConvoCompat.EMBEDDED` is set by the plugin before anything else starts.
 | File | Change |
 |---|---|
 | `java/eu/siacs/conversations/services/MemorizingTrustManager.java` | When the default trust manager rejects a chain, `TakConvoCompat.EXTRA_TRUST_MANAGER` (the plugin's TAK truststore / Android CA store / CA file composite) is tried before upstream's own handling. Hostname verification is unchanged. See [03](03-provisioning-and-trust.md). |
-| `java/eu/siacs/conversations/services/XmppConnectionService.java` | `manageAccountConnectionStates()` returns at once while `TakConvoCompat.HOLD_CONNECTIONS` is set: every `onStartCommand` (the connectivity broadcast, alarms, a screen binding) ends there and connects the stored accounts. The plugin sets it from before `onCreate()` until its first provisioning has installed the trust manager and checked the server's approval, which it reads in the background. `createAccount`/`updateAccount` still connect: only that provisioning calls them. See [03](03-provisioning-and-trust.md#trust). |
+| `java/eu/siacs/conversations/services/XmppConnectionService.java` | `registerVpnCallback()` checks the host's network state permission. `retryAfterVpnChange()` and `manageAccountConnectionStates()` return at once while `TakConvoCompat.HOLD_CONNECTIONS` is set: every `onStartCommand` (the connectivity broadcast, alarms, a screen binding) ends there and connects the stored accounts. The plugin sets it from before `onCreate()` until its first provisioning has installed the trust manager and checked the server's approval, which it reads in the background. `createAccount`/`updateAccount` still connect: only that provisioning calls them. See [03](03-provisioning-and-trust.md#trust). |
 
 ### C. Compiling against SDK 36
 
@@ -428,7 +427,7 @@ Conversations APIs the plugin (`app/`) uses directly:
 The same steps move `:conversations` to a newer commit of besteffortdev/conversation (new
 features there, or that fork merging a newer upstream release), or to another base.
 
-1. **Read what changed** between the current base (`72fcb074`) and the target commit: the
+1. **Read what changed** between the current base (`e9196f94`) and the target commit: the
    base's commits, and upstream's changelog if it merged a newer release. Look for changes to
    the files in the tables above, to `XmppConnectionService`'s lifecycle, to dependencies, and
    for new windows, dialogs or popups that measure the activity's window (section P).

@@ -21,6 +21,10 @@ import android.database.ContentObserver;
 import android.graphics.Bitmap;
 import android.media.AudioManager;
 import android.net.ConnectivityManager;
+import android.net.LinkProperties;
+import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.NetworkRequest;
 import android.net.Uri;
 import android.os.Binder;
 import android.os.Build;
@@ -158,6 +162,7 @@ import java.util.concurrent.Executor;
 import java.util.concurrent.Executors;
 import java.util.concurrent.RejectedExecutionException;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -801,6 +806,115 @@ public class XmppConnectionService extends Service {
         WakeLockHelper.release(wakeLock);
     }
 
+    private ConnectivityManager.NetworkCallback vpnCallback;
+    private ScheduledFuture<?> vpnRetry;
+
+    private void cancelVpnRetry() {
+        if (vpnRetry != null) {
+            vpnRetry.cancel(false);
+            vpnRetry = null;
+        }
+    }
+
+    @SuppressLint("MissingPermission") // TAKCONVO: host permission checked below.
+    private void registerVpnCallback() {
+        // TAKCONVO: the embedded service runs with the ATAK host's permissions.
+        if (ContextCompat.checkSelfPermission(this, Manifest.permission.ACCESS_NETWORK_STATE)
+                != PackageManager.PERMISSION_GRANTED) {
+            Log.w(Config.LOGTAG, "VPN monitoring unavailable without network state access");
+            return;
+        }
+        final var manager = getSystemService(ConnectivityManager.class);
+        if (manager == null) {
+            return;
+        }
+        final var request =
+                new NetworkRequest.Builder()
+                        .removeCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN)
+                        .addTransportType(NetworkCapabilities.TRANSPORT_VPN)
+                        .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                        .build();
+        final var mainExecutor = ContextCompat.getMainExecutor(this);
+        final var callback =
+                new ConnectivityManager.NetworkCallback() {
+                    private Network pendingNetwork;
+
+                    @Override
+                    public void onAvailable(@NonNull final Network network) {
+                        scheduleRetry(network);
+                    }
+
+                    @Override
+                    public void onLinkPropertiesChanged(
+                            @NonNull final Network network, @NonNull final LinkProperties properties) {
+                        scheduleRetry(network);
+                    }
+
+                    @Override
+                    public void onCapabilitiesChanged(
+                            @NonNull final Network network,
+                            @NonNull final NetworkCapabilities capabilities) {
+                        scheduleRetry(network);
+                    }
+
+                    @Override
+                    public void onLost(@NonNull final Network network) {
+                        mainExecutor.execute(
+                                () -> {
+                                    if (vpnCallback == this && network.equals(pendingNetwork)) {
+                                        cancelVpnRetry();
+                                        pendingNetwork = null;
+                                    }
+                                });
+                    }
+
+                    private void scheduleRetry(final Network network) {
+                        // A profile switch can update routes and DNS on the same VPN network.
+                        mainExecutor.execute(
+                                () -> {
+                                    if (vpnCallback != this) {
+                                        return;
+                                    }
+                                    cancelVpnRetry();
+                                    pendingNetwork = network;
+                                    vpnRetry =
+                                            internalPingExecutor.schedule(
+                                                    XmppConnectionService.this::retryAfterVpnChange,
+                                                    2,
+                                                    TimeUnit.SECONDS);
+                                });
+                    }
+                };
+        try {
+            manager.registerNetworkCallback(request, callback);
+            vpnCallback = callback;
+        } catch (final RuntimeException e) {
+            Log.w(Config.LOGTAG, "Unable to monitor VPN connections", e);
+        }
+    }
+
+    private void retryAfterVpnChange() {
+        if (TakConvoCompat.HOLD_CONNECTIONS) { // TAKCONVO: wait for trust and server approval.
+            return;
+        }
+        Resolver.clearCache();
+        for (final var account : accounts) {
+            synchronized (account) {
+                if (!account.isConnectionEnabled()) {
+                    continue;
+                }
+                switch (account.getStatus()) {
+                    case OFFLINE, NO_INTERNET, CONNECTION_TIMEOUT, SERVER_NOT_FOUND,
+                            HOST_UNKNOWN, STREAM_OPENING_ERROR -> {
+                        account.getXmppConnection().resetAttemptCount();
+                        reconnectAccount(account, false);
+                    }
+                    default -> {}
+                }
+            }
+        }
+    }
+
     private void handleOrbotStartedEvent() {
         for (final Account account : accounts) {
             if (account.getStatus() == Account.State.TOR_NOT_AVAILABLE) {
@@ -1149,6 +1263,7 @@ public class XmppConnectionService extends Service {
         toggleScreenEventReceiver();
         final IntentFilter systemBroadcastFilter = new IntentFilter();
         scheduleNextIdlePing();
+        registerVpnCallback();
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
             systemBroadcastFilter.addAction(ConnectivityManager.CONNECTIVITY_ACTION);
         }
@@ -1260,6 +1375,15 @@ public class XmppConnectionService extends Service {
 
     @Override
     public void onDestroy() {
+        if (vpnCallback != null) {
+            try {
+                getSystemService(ConnectivityManager.class).unregisterNetworkCallback(vpnCallback);
+            } catch (final RuntimeException e) {
+                Log.w(Config.LOGTAG, "Unable to unregister VPN callback", e);
+            }
+            vpnCallback = null;
+            cancelVpnRetry();
+        }
         try {
             unregisterReceiver(this.mInternalEventReceiver);
             unregisterReceiver(this.mInternalRestrictedEventReceiver);

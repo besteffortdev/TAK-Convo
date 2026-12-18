@@ -1,7 +1,7 @@
 # Upstream
 
 This module is built from **besteffortdev/conversation**
-(https://github.com/besteffortdev/conversation, release `2.20.4-fork.9`, commit `72fcb074`),
+(https://github.com/besteffortdev/conversation, release `2.20.4-fork.10`, commit `e9196f94`),
 a fork of **Conversations 2.20.4**
 (https://codeberg.org/iNPUTmice/Conversations, tag `2.20.4`, commit `bf3269cd`) that adds
 XEP-0424 message retraction, a long-press message overlay, short names for users on other

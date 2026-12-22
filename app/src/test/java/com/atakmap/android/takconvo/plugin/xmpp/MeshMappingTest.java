@@ -7,6 +7,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import org.json.JSONException;
+import org.json.JSONObject;
 import org.junit.Before;
 import org.junit.Test;
 
@@ -40,7 +41,12 @@ public class MeshMappingTest {
 
     private static MeshMapping.Batch batch(final String ver, final String since,
             final MeshMapping.Operator... contacts) {
-        return MeshMapping.Batch.of(ver, since, Arrays.asList(contacts));
+        return bridged(null, ver, since, contacts);
+    }
+
+    private static MeshMapping.Batch bridged(final String prefix, final String ver,
+            final String since, final MeshMapping.Operator... contacts) {
+        return MeshMapping.Batch.of(ver, since, prefix, Arrays.asList(contacts));
     }
 
     @Before
@@ -144,8 +150,8 @@ public class MeshMappingTest {
         subscribed(batch("9223372036854775807", null, BLAZER));
         assertEquals(MeshMapping.Outcome.CHANGED,
                 m.push(batch("9223372036854775808", "9223372036854775807", VIPER)));
-        assertNull(MeshMapping.Batch.of("x", null, Collections.emptyList()));
-        assertNull(MeshMapping.Batch.of("1", "-", Collections.emptyList()));
+        assertNull(MeshMapping.Batch.of("x", null, null, Collections.emptyList()));
+        assertNull(MeshMapping.Batch.of("1", "-", null, Collections.emptyList()));
     }
 
     @Test
@@ -165,7 +171,49 @@ public class MeshMappingTest {
         assertEquals(BLAZER, s.match(BLAZER.uid, "something else"));
         assertEquals(ANVIL, s.match("other-uid", "anvil"));
         assertNull(s.match("other-uid", "nobody"));
-        assertNull(s.match("OPENFIRE-alice", "BLAZER"));
+    }
+
+    @Test
+    public void bridgedUserNamedLikeAnOperatorIsNotTheOperator() {
+        // a server that gives no prefix, or a blank one: the default
+        for (final String prefix : new String[] {null, "", " "}) {
+            m.reset("alice@example.org");
+            m.setComponent(MESH);
+            subscribed(bridged(prefix, "10", null, BLAZER));
+            final MeshMapping.Snapshot s = m.snapshot();
+            assertNull(s.match("OPENFIRE.alice", "BLAZER"));
+            assertEquals(BLAZER, s.match(BLAZER.uid, "BLAZER"));
+            assertEquals(BLAZER, s.match("other-uid", "BLAZER"));
+        }
+    }
+
+    @Test
+    public void bridgePrefixFollowsTheFeed() {
+        subscribed(bridged("XMPP.", "10", null, BLAZER));
+        assertNull(m.snapshot().match("XMPP.alice", "BLAZER"));
+        assertEquals(BLAZER, m.snapshot().match("OPENFIRE.alice", "BLAZER"));
+        // changed alone, in an answer without changes
+        m.requestSent();
+        assertEquals(MeshMapping.Outcome.CHANGED, m.answer(bridged("CHAT.", "10", "10")));
+        assertNull(m.snapshot().match("CHAT.alice", "BLAZER"));
+        // and in a push
+        assertEquals(MeshMapping.Outcome.CHANGED, m.push(bridged("NET.", "11", "10")));
+        assertNull(m.snapshot().match("NET.alice", "BLAZER"));
+        // an answer older than the push doesn't bring the old one back
+        m.requestSent();
+        assertEquals(MeshMapping.Outcome.UNCHANGED, m.answer(bridged("CHAT.", "10", "10")));
+        assertNull(m.snapshot().match("NET.alice", "BLAZER"));
+    }
+
+    @Test
+    public void bridgePrefixIsStored() throws JSONException {
+        subscribed(bridged("XMPP.", "10", null, BLAZER));
+        assertNull(MeshMapping.fromJson(m.toJson()).snapshot().match("XMPP.alice", "BLAZER"));
+        // stored before the prefix was
+        final JSONObject older = new JSONObject(m.toJson());
+        older.remove("bridgeUidPrefix");
+        assertNull(MeshMapping.fromJson(older.toString()).snapshot()
+                .match("OPENFIRE.alice", "BLAZER"));
     }
 
     @Test

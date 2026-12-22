@@ -85,7 +85,7 @@ not only the first, and are applied (or ignored as already had) once it is answe
 can overtake the answer to a catch-up as well as to the first subscribe; without that, it would
 look like a gap and cost another round trip. An answer of changes older than what pushes
 already brought is ignored, so it can't undo them. The state (account, component, version,
-operators, known operators) is stored as JSON in ATAK's no-backup directory
+bridge UID prefix, operators, known operators) is stored as JSON in ATAK's no-backup directory
 (`takconvo_plugin/mesh_contacts`, see [03](03-provisioning-and-trust.md)) after each change,
 and read before the accounts connect, so a phone that comes back gets the changes since it left.
 Clear Content deletes it with the rest.
@@ -116,6 +116,11 @@ address, the unread count is that chat's, and presence comes from the feed: **on
 green, off the air yellow** (reachable, messages wait for them). A chat's **Show on map**
 finds them through the mesh connector.
 
+`match` first skips UIDs with the feed's `bridge-uid-prefix` (`OPENFIRE.` when it gives none or a
+blank one): those are XMPP users the bridge announces, and one named like an operator would get
+the operator's address, and their messages. The prefix is taken from every answer and push, also
+those without contacts.
+
 The marker's contact menu (radial › contact) enables its XMPP button from the marker's
 `xmppUsername` metadata, which ATAK sets from each beacon or removes. `MeshContacts` puts the
 chat address there and listens to that key: when a beacon removes it, the listener puts it back
@@ -139,9 +144,10 @@ contacts".
 - A message to an operator the feed never listed (a chat started by an incoming message before
   the push that announces them) goes to the chat address itself until the feed knows them;
   the server then answers with an error.
-- Not tested against a SAMessage server or on a device: no phone runs developer ATAK, and no
-  SAMessage server was available. The JVM tests cover the version and push rules, matching and
-  the address translation. [07](07-development-and-testing.md)'s checklist has the device test.
+- Tested against a SAMessage server on a phone with one operator (0.15.0 and 0.16.0): the feed,
+  the match by UID, the XMPP button and the chat. The rest of the checklist, the bridge prefix
+  included, is covered by the JVM tests only (version and push rules, matching, address
+  translation). [07](07-development-and-testing.md)'s checklist has the device test.
 
 ---
 
@@ -214,7 +220,7 @@ any. The answer either brings you up to date from that version or gives you the 
 <!-- complete list: no "since" -->
 <iq type="result" from="mesh.example.org" id="s1">
   <contacts xmlns="urn:x-samessage:mesh-contacts:0" domain="mesh.example.org" suffix="-mesh"
-            ver="1765655305123456">
+            bridge-uid-prefix="OPENFIRE." ver="1765655305123456">
     <contact uid="S-1-5-21-1111111111-2222222222-3333333333-500" jid="blazer@mesh.example.org"
              resource="3f2a9c1d" status="on-air" callsign="BLAZER" name="BLAZER-mesh"
              team="Cyan" role="Team Member" last-seen="2026-12-13T19:48:25Z"/>
@@ -232,7 +238,7 @@ any. The answer either brings you up to date from that version or gives you the 
 <!-- only what changed: "since" is the version you sent -->
 <iq type="result" from="mesh.example.org" id="s2">
   <contacts xmlns="urn:x-samessage:mesh-contacts:0" domain="mesh.example.org" suffix="-mesh"
-            ver="1765655305123459" since="1765655305123456">
+            bridge-uid-prefix="OPENFIRE." ver="1765655305123459" since="1765655305123456">
     <contact uid="ANDROID-0123456789abcdef" jid="anvil@mesh.example.org" resource="77b0e412"
              status="removed"/>
   </contacts>
@@ -273,8 +279,8 @@ mapping. To stop pushes: `<iq type="set"><unsubscribe xmlns="urn:x-samessage:mes
 | `last-seen` | when known | ISO-8601 UTC, whole seconds. |
 | `previous-jid` | sometimes | The address before the operator's latest callsign change. Informational only: key by `uid`. |
 
-The root `<contacts/>` carries `domain` (the component), `suffix` (may be empty), `ver`, and
-`since` when it holds changes only. **`ver` is a 64-bit integer**; compare versions numerically,
+The root `<contacts/>` carries `domain` (the component), `suffix` (may be empty), `ver`, `since`
+when it holds changes only, and, from plugin 0.5.3, `bridge-uid-prefix` (§5, rule 4). **`ver` is a 64-bit integer**; compare versions numerically,
 and store and send them as you received them. Ignore attributes and elements you do not know; later
 versions may add some.
 
@@ -288,7 +294,8 @@ previous one's `ver`.
 ```xml
 <iq type="set" from="mesh.example.org" to="alice@example.org/takconvo" id="samessage-contacts-17">
   <contacts xmlns="urn:x-samessage:mesh-contacts:0" push="true" domain="mesh.example.org"
-            suffix="-mesh" ver="1765655305123462" since="1765655305123459">
+            suffix="-mesh" bridge-uid-prefix="OPENFIRE."
+            ver="1765655305123462" since="1765655305123459">
     <contact uid="S-1-5-21-1111111111-2222222222-3333333333-500" jid="cobra@mesh.example.org"
              resource="3f2a9c1d" previous-jid="blazer@mesh.example.org" status="on-air"
              callsign="COBRA" name="COBRA-mesh" team="Cyan" role="Team Member"
@@ -303,9 +310,10 @@ previous one's `ver`.
 - **Answer every push with an empty `result`.** An `error` answer unsubscribes you.
 - Only accept pushes whose `from` is the component you subscribed to.
 - A push **without `since` is a complete list**: replace your mapping. The server sends one when
-  the admin changes the display suffix, which renames everyone.
+  the admin changes the display suffix, which renames everyone, or when it reloads the operators it
+  remembers.
 - Each `<contact/>` is the operator's whole current state, so applying one twice is harmless.
-- Pushes come when an operator appears, changes callsign or team, goes off the air, comes back, or
+- Pushes come when an operator appears, changes callsign, team or role, goes off the air, comes back, or
   is removed, not for every beacon.
 
 ### 4. Keeping the mapping in step
@@ -349,8 +357,11 @@ Persist `mapping` and `ver` after each change (§2).
 3. **Never override a real address.** If the contact's own CoT already carries `xmppUsername` (an
    ATAK user running TAKconvo publishes theirs), keep it. Use the mapping only for contacts without
    one. An address you applied from the mapping follows the mapping.
-4. Skip UIDs that start with `OPENFIRE-`. Those are XMPP users the bridge announces onto the mesh,
-   not operators, and they are never in the feed anyway.
+4. **Skip UIDs that start with `bridge-uid-prefix`**, an attribute of the root `<contacts/>`
+   (`OPENFIRE.` unless the admin changed it; use that when the attribute is absent). Check this
+   before rule 2. Those contacts are XMPP users the bridge announces onto the mesh, not operators.
+   They are never in the feed, so the callsign fallback could give one the address of an operator
+   who happens to share the name, and messages would go to the wrong person.
 
 Where TAKconvo already resolves "the XMPP address of this ATAK contact" (from `xmppUsername`), add
 the mapping as a second source behind it. That is less invasive than rewriting contacts' CoT, and
@@ -423,5 +434,7 @@ feed works with it off.
 - [ ] Changing the suffix on the server renames everyone in TAKconvo without a reconnect.
 - [ ] After the plugin is restarted on the server, TAKconvo is back in step within 15 minutes.
 - [ ] An ATAK contact that publishes its own `xmppUsername` keeps it.
+- [ ] An XMPP user the bridge announces (UID starting with `bridge-uid-prefix`) whose name is also an
+      operator's callsign does not get the operator's address.
 - [ ] Every push is answered with a result.
 - [ ] Two operators sharing a callsign each get their own conversation.

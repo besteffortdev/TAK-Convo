@@ -355,7 +355,8 @@ final class MeshFeed implements TakConvoCompat.Mesh {
             }
         }
         return MeshMapping.Batch.of(contacts.getAttribute("ver"),
-                contacts.getAttribute("since"), operators);
+                contacts.getAttribute("since"), contacts.getAttribute("bridge-uid-prefix"),
+                operators);
     }
 
     private void send(final Account forAccount, final Iq iq, final Consumer<Iq> callback) {

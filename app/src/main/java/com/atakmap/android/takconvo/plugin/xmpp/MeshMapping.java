@@ -32,8 +32,8 @@ public final class MeshMapping {
     public static final String STATUS_ON_AIR = "on-air";
     public static final String STATUS_OFF_AIR = "off-air";
     public static final String STATUS_REMOVED = "removed";
-    /** XMPP users the bridge announces on the mesh, never operators. */
-    private static final String BRIDGED_UID_PREFIX = "OPENFIRE-";
+    /** The bridge's UID prefix when the feed doesn't give one (before SAMessage 0.5.3). */
+    static final String DEFAULT_BRIDGE_UID_PREFIX = "OPENFIRE.";
     /** Operators remembered after their removal, to name their chats. */
     static final int MAX_KNOWN = 5000;
     /** Pushes held while an answer is awaited; past this a gap is caught up instead. */
@@ -141,22 +141,24 @@ public final class MeshMapping {
         final String ver;
         @Nullable
         final String since;
+        final String bridgeUidPrefix;
         final List<Operator> contacts;
 
         /** A batch, or null if a version isn't a 64-bit integer. */
         @Nullable
         public static Batch of(final String ver, @Nullable final String since,
-                final List<Operator> contacts) {
+                @Nullable final String bridgeUidPrefix, final List<Operator> contacts) {
             if (!isVersion(ver) || since != null && !isVersion(since)) {
                 return null;
             }
-            return new Batch(ver, since, contacts);
+            return new Batch(ver, since, prefixOrDefault(bridgeUidPrefix), contacts);
         }
 
         private Batch(final String ver, @Nullable final String since,
-                final List<Operator> contacts) {
+                final String bridgeUidPrefix, final List<Operator> contacts) {
             this.ver = ver;
             this.since = since;
+            this.bridgeUidPrefix = bridgeUidPrefix;
             this.contacts = Collections.unmodifiableList(new ArrayList<>(contacts));
         }
 
@@ -183,6 +185,8 @@ public final class MeshMapping {
     /** Stored and sent as received; compared as an unsigned 64-bit integer. */
     @Nullable
     private String ver;
+    /** Starts the UIDs of the XMPP users the bridge announces on the mesh, never operators. */
+    private String bridgeUidPrefix = DEFAULT_BRIDGE_UID_PREFIX;
     private final Map<String, Operator> byUid = new LinkedHashMap<>();
     /** The last state of every operator seen, removed ones too, by resource. */
     private final LinkedHashMap<String, Operator> known = new LinkedHashMap<>();
@@ -216,11 +220,8 @@ public final class MeshMapping {
         account = newAccount;
         component = null;
         rediscover = false;
-        ver = null;
-        byUid.clear();
         known.clear();
-        pending = 0;
-        buffer.clear();
+        forget();
         dirty = true;
     }
 
@@ -252,6 +253,7 @@ public final class MeshMapping {
 
     private void forget() {
         ver = null;
+        bridgeUidPrefix = DEFAULT_BRIDGE_UID_PREFIX;
         byUid.clear();
         pending = 0;
         buffer.clear();
@@ -286,6 +288,10 @@ public final class MeshMapping {
             setVer(answer.ver);
         }
         // else: pushes have already brought us past it
+        if (answer.ver.equals(ver)) {
+            // also when no operator changed: the admin can change the prefix alone
+            outcome = merge(outcome, setBridgeUidPrefix(answer.bridgeUidPrefix));
+        }
         if (pending == 0) {
             outcome = merge(outcome, replay());
         }
@@ -304,7 +310,7 @@ public final class MeshMapping {
         if (compare(push.ver, ver) <= 0) {
             return Outcome.UNCHANGED;
         }
-        final Outcome outcome;
+        Outcome outcome;
         if (push.since == null) {
             outcome = replace(push.contacts);
         } else if (compare(push.since, ver) <= 0) {
@@ -312,6 +318,7 @@ public final class MeshMapping {
         } else {
             return Outcome.GAP;
         }
+        outcome = merge(outcome, setBridgeUidPrefix(push.bridgeUidPrefix));
         setVer(push.ver);
         return outcome;
     }
@@ -339,6 +346,15 @@ public final class MeshMapping {
             ver = newVer;
             dirty = true;
         }
+    }
+
+    private Outcome setBridgeUidPrefix(final String prefix) {
+        if (prefix.equals(bridgeUidPrefix)) {
+            return Outcome.UNCHANGED;
+        }
+        bridgeUidPrefix = prefix;
+        dirty = true;
+        return Outcome.CHANGED;
     }
 
     /** The complete list: who isn't in it was removed. */
@@ -386,7 +402,8 @@ public final class MeshMapping {
     }
 
     public Snapshot snapshot() {
-        return new Snapshot(account, component, byUid.values(), known.values());
+        return new Snapshot(account, component, bridgeUidPrefix, byUid.values(),
+                known.values());
     }
 
     public String toJson() throws JSONException {
@@ -399,7 +416,8 @@ public final class MeshMapping {
             remembered.put(c.toJson());
         }
         return new JSONObject().putOpt("account", account).putOpt("component", component)
-                .put("rediscover", rediscover).putOpt("ver", ver).put("contacts", contacts)
+                .put("rediscover", rediscover).putOpt("ver", ver)
+                .put("bridgeUidPrefix", bridgeUidPrefix).put("contacts", contacts)
                 .put("known", remembered).toString();
     }
 
@@ -415,6 +433,7 @@ public final class MeshMapping {
         m.rediscover = o.optBoolean("rediscover");
         final String ver = Strings.emptyToNull(o.optString("ver"));
         m.ver = isVersion(ver) ? ver : null;
+        m.bridgeUidPrefix = prefixOrDefault(o.optString("bridgeUidPrefix"));
         final JSONArray known = o.optJSONArray("known");
         for (int i = 0; known != null && i < known.length(); i++) {
             final Operator c = Operator.fromJson(known.getJSONObject(i));
@@ -436,13 +455,14 @@ public final class MeshMapping {
     public static final class Snapshot {
 
         public static final Snapshot EMPTY = new Snapshot(null, null,
-                Collections.emptyList(), Collections.emptyList());
+                DEFAULT_BRIDGE_UID_PREFIX, Collections.emptyList(), Collections.emptyList());
 
         @Nullable
         private final String account;
         /** Lower case. */
         @Nullable
         private final String component;
+        private final String bridgeUidPrefix;
         private final Map<String, Operator> byUid = new HashMap<>();
         /** Known and current operators; current ones win. */
         private final Map<String, Operator> byResource = new HashMap<>();
@@ -450,9 +470,11 @@ public final class MeshMapping {
         private final ListMultimap<String, Operator> byCallsign = ArrayListMultimap.create();
 
         private Snapshot(@Nullable final String account, @Nullable final String component,
-                final Collection<Operator> current, final Collection<Operator> known) {
+                final String bridgeUidPrefix, final Collection<Operator> current,
+                final Collection<Operator> known) {
             this.account = account;
             this.component = component;
+            this.bridgeUidPrefix = bridgeUidPrefix;
             for (final Operator c : known) {
                 byResource.put(c.resource, c);
             }
@@ -487,7 +509,7 @@ public final class MeshMapping {
          */
         @Nullable
         public Operator match(@Nullable final String uid, @Nullable final String callsign) {
-            if (uid == null || uid.startsWith(BRIDGED_UID_PREFIX)) {
+            if (uid == null || uid.startsWith(bridgeUidPrefix)) {
                 return null;
             }
             final Operator byId = byUid.get(uid);
@@ -547,6 +569,11 @@ public final class MeshMapping {
             return component != null && !Strings.isNullOrEmpty(local)
                     && component.equalsIgnoreCase(domain);
         }
+    }
+
+    /** A blank prefix would make every contact a bridged user. */
+    private static String prefixOrDefault(@Nullable final String prefix) {
+        return prefix == null || prefix.trim().isEmpty() ? DEFAULT_BRIDGE_UID_PREFIX : prefix;
     }
 
     static boolean isVersion(@Nullable final String text) {

@@ -571,6 +571,8 @@ After an upstream merge, a dependency change or a change to the host:
       air; tapping it opens a chat named by the callsign. A message reaches the radio, the
       reply lands in the same chat, and the delivered and read receipts arrive. "N mesh
       operators in the feed, M among the contacts" counts them;
+    - use GeoChat with the operator: it becomes their default. Restart ATAK: the XMPP (mesh)
+      connector is the default again;
     - the operator's marker: radial › contact has its XMPP button lit, still after the next
       beacons, and it opens the same chat;
     - reconnect (airplane mode briefly): a resumed session logs nothing; a new one logs a batch

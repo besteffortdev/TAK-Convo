@@ -107,9 +107,14 @@ MeshContacts.sync():                     # main thread, at most once a second af
         else: MeshConnector(address = chat address, shown = operator's jid, label "XMPP (mesh)")
               replaced when either changes
 
-MeshConnector: XMPP icon, priority 2 (as XMPP, above GeoChat), so the contact's default
-               unless the user last used another one
+MeshConnector: XMPP icon, priority 2 (as XMPP, above GeoChat)
 ```
+
+ATAK's default connector for a contact is the one used last (its preference
+`contact.connector.default.<uid>`), and only without one the highest priority. An operator chatted
+with over GeoChat before the feed knew them would keep GeoChat, which can't reach them. So the
+first time an operator is matched after each plugin load, `MeshContacts` writes the mesh connector
+there. What the user picks after that stays until the next load.
 
 `XmppContacts` handles both connector types the same way: a tap opens the chat at the chat
 address, the unread count is that chat's, and presence comes from the feed: **on the air

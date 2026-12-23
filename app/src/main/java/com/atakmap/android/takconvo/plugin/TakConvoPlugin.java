@@ -170,7 +170,7 @@ public class TakConvoPlugin implements IPlugin, XmppEngine.Listener, AccountView
                 contacts = null;
             }
             try {
-                meshContacts = new MeshContacts(pluginContext, engine);
+                meshContacts = new MeshContacts(pluginContext, atakContext, engine);
                 meshContacts.start();
             } catch (final RuntimeException | LinkageError e) {
                 Log.e(TAG, "unable to give mesh operators their XMPP addresses", e);

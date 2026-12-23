@@ -1,6 +1,7 @@
 package com.atakmap.android.takconvo.plugin.contacts;
 
 import android.content.Context;
+import android.content.SharedPreferences;
 import android.os.Handler;
 import android.os.Looper;
 
@@ -11,6 +12,7 @@ import com.atakmap.android.contact.IndividualContact;
 import com.atakmap.android.contact.XmppConnector;
 import com.atakmap.android.maps.MapItem;
 import com.atakmap.android.maps.MapView;
+import com.atakmap.android.preference.AtakPreferences;
 import com.atakmap.android.takconvo.plugin.Guard;
 import com.atakmap.android.takconvo.plugin.R;
 import com.atakmap.android.takconvo.plugin.xmpp.MeshMapping;
@@ -18,16 +20,18 @@ import com.atakmap.android.takconvo.plugin.xmpp.XmppEngine;
 import com.atakmap.coremap.log.Log;
 
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Gives the ATAK contacts that are radio mesh operators a {@link MeshConnector} to their chat
  * address, from the mesh contact feed: by CoT UID, else by a callsign only one operator has.
- * Never to a contact that advertises its own XMPP address. Their markers get the chat address
- * as xmppUsername, which lights the XMPP button of the map's contact menu. Main thread, except
- * the marker listener. See docs/12.
+ * Never to a contact that advertises its own XMPP address. It becomes the contact's default once
+ * per plugin load. Their markers get the chat address as xmppUsername, which lights the XMPP
+ * button of the map's contact menu. Main thread, except the marker listener. See docs/12.
  */
 public final class MeshContacts implements XmppEngine.Listener,
         Contacts.OnContactsChangedListener {
@@ -37,8 +41,11 @@ public final class MeshContacts implements XmppEngine.Listener,
     private static final long SYNC_DELAY_MS = 1000;
     /** The marker metadata ATAK's contact menu enables its XMPP button by. */
     private static final String XMPP_META = "xmppUsername";
+    /** ATAK's preference, by contact UID: the connector type used last, its default. */
+    private static final String DEFAULT_CONNECTOR_PREF = "contact.connector.default.";
 
     private final XmppEngine engine;
+    private final SharedPreferences atakPreferences;
     private final String label;
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final AtomicBoolean syncPending = new AtomicBoolean();
@@ -48,13 +55,16 @@ public final class MeshContacts implements XmppEngine.Listener,
     private final Map<String, String> addresses = new ConcurrentHashMap<>();
     /** The markers listened to, by UID. */
     private final Map<String, MapItem> marked = new HashMap<>();
+    /** The contacts given the default since the plugin loaded; what the user picks then stays. */
+    private final Set<String> defaulted = new HashSet<>();
     private final MapItem.OnMetadataChangedListener keepAddress = this::restoreAddress;
     private boolean started;
     private int lastOperators = -1;
     private int lastMatched = -1;
 
-    public MeshContacts(final Context plugin, final XmppEngine engine) {
+    public MeshContacts(final Context plugin, final Context atak, final XmppEngine engine) {
         this.engine = engine;
+        this.atakPreferences = AtakPreferences.getInstance(atak).getSharedPrefs();
         this.label = plugin.getString(R.string.takconvo_mesh_connector_label);
     }
 
@@ -78,6 +88,7 @@ public final class MeshContacts implements XmppEngine.Listener,
         started = false;
         handler.removeCallbacks(syncTask);
         syncPending.set(false);
+        defaulted.clear();
         engine.removeListener(this);
         for (final String uid : new HashMap<>(marked).keySet()) {
             unmark(uid);
@@ -147,6 +158,9 @@ public final class MeshContacts implements XmppEngine.Listener,
             }
             final String address = mesh.chatAddress(operator);
             now.put(contact.getUid(), address);
+            if (defaulted.add(contact.getUid())) {
+                makeDefault(atakPreferences, contact.getUid());
+            }
             if (current instanceof MeshConnector
                     && ((MeshConnector) current).isSame(address, operator.jid)) {
                 continue;
@@ -169,6 +183,15 @@ public final class MeshContacts implements XmppEngine.Listener,
             Log.i(TAG, operators + " mesh operators in the feed, " + now.size()
                     + " among the contacts");
         }
+    }
+
+    /**
+     * ATAK prefers the connector used last to the one of highest priority: GeoChat, if it was
+     * used before the feed knew the operator, though it can't reach one a TAK Server relays.
+     */
+    static void makeDefault(final SharedPreferences preferences, final String uid) {
+        preferences.edit().putString(DEFAULT_CONNECTOR_PREF + uid, MeshConnector.CONNECTOR_TYPE)
+                .apply();
     }
 
     /** Puts each operator's chat address on their marker, and takes it off the others. */

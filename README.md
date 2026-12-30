@@ -141,7 +141,8 @@ lists TAK Convo's settings with descriptions. The keys are the preference keys a
 `takconvo_xmpp_password` and `takconvo_xmpp_trusted_ca_certificate` (a CA certificate as PEM
 text). What the MDM sets:
 - is locked: greyed out in the tool preferences, and put back if a `.pref` file changes it;
-- needs no approval: the server it sets connects without the user's **Connect**;
+- needs no approval: the server it sets connects without the user's **Connect**. The server
+  settings it leaves out stay the user's to change, and a change does ask for **Connect**;
 - a username and password it sets are used instead of the TAK server credentials;
 - applies when ATAK starts or comes back to the front; a key removed from the configuration
   goes back to its default.

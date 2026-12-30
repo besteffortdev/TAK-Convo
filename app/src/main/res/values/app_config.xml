@@ -2,7 +2,7 @@
 <!-- What MDM consoles show for xml/app_restrictions.xml -->
 <resources>
     <string name="takconvo_mdm_xmpp_domain">XMPP domain</string>
-    <string name="takconvo_mdm_xmpp_domain_desc">The server part of the XMPP address, which becomes username@domain. Setting it also manages the host, port, credential and certificate settings below (left empty: their defaults), and TAK Convo connects without asking the user to approve the server.</string>
+    <string name="takconvo_mdm_xmpp_domain_desc">The server part of the XMPP address, which becomes username@domain. TAK Convo then connects without asking the user to approve the server. Users can still change the host, port, credential and certificate settings below that are left empty or not managed, and approve the server themselves then; set them to lock them.</string>
     <string name="takconvo_mdm_xmpp_host">Server host</string>
     <string name="takconvo_mdm_xmpp_host_desc">Connect to this host instead of looking the domain up in DNS. Leave empty normally.</string>
     <string name="takconvo_mdm_xmpp_port">Server port</string>

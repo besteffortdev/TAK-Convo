@@ -358,14 +358,15 @@ AppConfig.load(bundle):
     trusted_ca_certificate: rewritten as PEM to no_backup/takconvo_plugin/managed_ca_<sha>.pem,
               and takconvo_xmpp_trusted_ca = its path
     username and password set, use_tak_credentials not: use_tak_credentials = false
-    domain set: host, port, use_tak_credentials, tak_server, use_tak_truststore,
-              use_android_ca_store and trusted_ca are managed too, at their defaults unless set
-              server = the ServerIdentity these values give (no tak_server: any TAK server)
+    domain set: server = the ServerIdentity these values give, with the defaults of the server
+              settings not set (no tak_server: any TAK server)
     username and password set: stored in the credential store, unless it holds them already
 
 applyAppConfig(config):                 # main thread
     write each managed value into ATAK's preferences where it differs
     keys the previous configuration managed and this one doesn't: removed (their defaults)
+    domain set, and not the one in the preferences: host, port, use_tak_credentials, tak_server,
+              use_tak_truststore, use_android_ca_store and trusted_ca removed too, unless set
     configuration changed or login stored: provision
 ```
 
@@ -378,12 +379,22 @@ reads the preferences, so a `.pref` imported while the plugin wasn't running doe
 either.
 
 **Approved.** The server the MDM's values give is approved without asking: `isApproved` also
-accepts what `appConfig.approves()`. That is safe because managing the domain manages every other
-part of the server identity. The settings give the MDM's identity only if nothing else changed
-them. Unless the MDM names the TAK server (`takconvo_xmpp_tak_server`), the credentials of any
-TAK server are approved with it, those of one on the XMPP domain first.
+accepts what `appConfig.approves()`. That compares every part of the server identity, with the
+defaults of those the MDM doesn't set: the settings give the MDM's identity only if nothing else
+changed them. Unless the MDM names the TAK server (`takconvo_xmpp_tak_server`), the credentials
+of any TAK server chosen automatically are approved with it, those of one on the XMPP domain
+first; not those of one named in the preferences.
 The CA file is named after its contents, so a new certificate is a new identity, and the file
 the current settings name stays until the new configuration is applied.
+
+**Left out.** The server settings the MDM doesn't set (host, port, TAK credentials, their TAK
+server, the trust settings) stay editable, also with the domain set. A change gives another
+server identity, so TAK Convo disconnects until the user approves it, or until the value is
+back. A `.pref` import can change them as well, with the same question: an MDM that wants a
+setting locked sets it. Host, TAK server and CA certificate can't be locked at their defaults,
+which are empty and so not managed. A domain the MDM sets for the first time, or changes, puts
+them back to their defaults, since they were another server's; that server connects without a
+question. (Up to 0.20.0, setting the domain locked them all.)
 
 **Removed.** A key the MDM no longer sets goes back to its default, as Conversations' settings
 do. Removing the domain therefore disables the account (its history stays). A managed login

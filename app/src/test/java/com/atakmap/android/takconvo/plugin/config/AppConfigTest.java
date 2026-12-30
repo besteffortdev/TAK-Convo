@@ -34,14 +34,54 @@ public class AppConfigTest {
     @Test
     public void managedValuesBecomePreferences() {
         final FakePreferences prefs = new FakePreferences();
-        prefs.edit().putString(XmppSettings.KEY_HOST, "chosen.by.user").apply();
         config(XmppSettings.KEY_DOMAIN, "xmpp.example.org",
-                XmppSettings.KEY_USE_CALLSIGN, Boolean.FALSE,
-                XmppSettings.KEY_HOST, AppConfig.DEFAULT).applyTo(prefs, AppConfig.NONE);
+                XmppSettings.KEY_USE_CALLSIGN, Boolean.FALSE).applyTo(prefs, AppConfig.NONE);
         assertEquals("xmpp.example.org", prefs.getString(XmppSettings.KEY_DOMAIN, null));
         assertFalse(prefs.getBoolean(XmppSettings.KEY_USE_CALLSIGN, true));
-        // managed at its default: not there
-        assertFalse(prefs.contains(XmppSettings.KEY_HOST));
+    }
+
+    @Test
+    public void aNewDomainResetsTheServerSettingsItDoesNotManage() {
+        final FakePreferences prefs = new FakePreferences();
+        prefs.edit().putString(XmppSettings.KEY_DOMAIN, "old.example")
+                .putString(XmppSettings.KEY_HOST, "host.old.example")
+                .putString(XmppSettings.KEY_PORT, "5333")
+                .putString(XmppSettings.KEY_TAK_SERVER, "tak.old.example")
+                .putString(XmppSettings.KEY_TRUSTED_CA, "/sdcard/old.pem")
+                .putBoolean(XmppSettings.KEY_USE_TAK_CREDENTIALS, false)
+                .putBoolean(XmppSettings.KEY_USE_TAK_TRUSTSTORE, false)
+                .putBoolean(XmppSettings.KEY_USE_ANDROID_CA_STORE, true)
+                .putString(XmppSettings.KEY_CHANNEL_SERVER, "user.example.org").apply();
+        config(XmppSettings.KEY_DOMAIN, "xmpp.example.org", XmppSettings.KEY_PORT, "5223")
+                .applyTo(prefs, AppConfig.NONE);
+
+        assertEquals("5223", prefs.getString(XmppSettings.KEY_PORT, null));
+        for (final String key : new String[] {XmppSettings.KEY_HOST,
+                XmppSettings.KEY_TAK_SERVER, XmppSettings.KEY_TRUSTED_CA,
+                XmppSettings.KEY_USE_TAK_CREDENTIALS, XmppSettings.KEY_USE_TAK_TRUSTSTORE,
+                XmppSettings.KEY_USE_ANDROID_CA_STORE}) {
+            assertFalse(key, prefs.contains(key));
+        }
+        // not about the server
+        assertEquals("user.example.org", prefs.getString(XmppSettings.KEY_CHANNEL_SERVER, null));
+    }
+
+    @Test
+    public void theUserChangesTheServerSettingsTheDomainDoesNotManage() {
+        final FakePreferences prefs = new FakePreferences();
+        final AppConfig config = config(XmppSettings.KEY_DOMAIN, "xmpp.example.org");
+        config.applyTo(prefs, AppConfig.NONE);
+        prefs.edit().putBoolean(XmppSettings.KEY_USE_TAK_CREDENTIALS, false)
+                .putString(XmppSettings.KEY_HOST, "host.example.org").apply();
+        assertFalse(config.isManaged(XmppSettings.KEY_USE_TAK_CREDENTIALS));
+        assertFalse(config.enforce(prefs, XmppSettings.KEY_USE_TAK_CREDENTIALS));
+        assertFalse(config.enforce(prefs, XmppSettings.KEY_HOST));
+
+        // the next start, and each time ATAK shows
+        config.applyTo(prefs, AppConfig.NONE);
+        config.applyTo(prefs, config);
+        assertFalse(prefs.getBoolean(XmppSettings.KEY_USE_TAK_CREDENTIALS, true));
+        assertEquals("host.example.org", prefs.getString(XmppSettings.KEY_HOST, null));
     }
 
     @Test
@@ -86,27 +126,43 @@ public class AppConfigTest {
     }
 
     @Test
-    public void aDefaultKeyWrittenIsRemovedAgain() {
-        final FakePreferences prefs = new FakePreferences();
-        final AppConfig config = config(XmppSettings.KEY_TRUSTED_CA, AppConfig.DEFAULT);
-        prefs.edit().putString(XmppSettings.KEY_TRUSTED_CA, "/sdcard/evil.pem").apply();
-        assertTrue(config.enforce(prefs, XmppSettings.KEY_TRUSTED_CA));
-        assertFalse(prefs.contains(XmppSettings.KEY_TRUSTED_CA));
+    public void approvesTheServerItSets() {
+        final AppConfig anyTakServer = managing(server(null));
+        assertTrue(anyTakServer.approves(server("tak.example.org"), null));
+        assertTrue(anyTakServer.approves(server("tak.partner.net"), null));
+        assertFalse(anyTakServer.approves(ServerIdentity.of(true, null, "evil.example", null,
+                5222, true, false, null, null), null));
+
+        final AppConfig named = managing(server("tak.example.org"));
+        assertTrue(named.approves(server("tak.example.org"), "tak.example.org"));
+        assertFalse(named.approves(server("tak.partner.net"), null));
+
+        assertFalse(AppConfig.NONE.approves(server("tak.example.org"), null));
     }
 
     @Test
-    public void approvesTheServerItSets() {
-        final AppConfig anyTakServer = managing(server(null));
-        assertTrue(anyTakServer.approves(server("tak.example.org")));
-        assertTrue(anyTakServer.approves(server("tak.partner.net")));
-        assertFalse(anyTakServer.approves(ServerIdentity.of(true, null, "evil.example", null,
-                5222, true, false, null, null)));
+    public void aServerSettingTheUserChangedNeedsApproval() {
+        final AppConfig config = managing(server(null));
+        final String domain = "xmpp.example.org";
+        final String tak = "tak.example.org";
+        for (final ServerIdentity changed : new ServerIdentity[] {
+                ServerIdentity.of(false, null, domain, null, 5222, true, false, null, null),
+                ServerIdentity.of(true, tak, domain, "evil.example", 5222, true, false, null,
+                        null),
+                ServerIdentity.of(true, tak, domain, null, 5223, true, false, null, null),
+                ServerIdentity.of(true, tak, domain, null, 5222, false, false, null, null),
+                ServerIdentity.of(true, tak, domain, null, 5222, true, true, null, null),
+                ServerIdentity.of(true, tak, domain, null, 5222, true, false, "/sdcard/ca.pem",
+                        "00")}) {
+            assertFalse(changed.serialize(), config.approves(changed, null));
+        }
+        // the TAK server named in the preferences, not chosen automatically
+        assertFalse(config.approves(server("tak.partner.net"), "tak.partner.net"));
 
-        final AppConfig named = managing(server("tak.example.org"));
-        assertTrue(named.approves(server("tak.example.org")));
-        assertFalse(named.approves(server("tak.partner.net")));
-
-        assertFalse(AppConfig.NONE.approves(server("tak.example.org")));
+        // an XMPP login the MDM chose: a TAK server left in the preferences doesn't count
+        final ServerIdentity login =
+                ServerIdentity.of(false, null, domain, null, 5222, true, false, null, null);
+        assertTrue(managing(login).approves(login, "tak.partner.net"));
     }
 
     @Test

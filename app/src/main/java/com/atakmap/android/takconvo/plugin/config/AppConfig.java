@@ -86,20 +86,20 @@ public final class AppConfig {
         KEYS.put(XmppSettings.KEY_CHANNEL_DISCOVERY, Type.CHANNEL_DISCOVERY);
     }
 
-    /** Where the credentials go: kept at their defaults when the MDM sets only the domain. */
+    /**
+     * Where the credentials go, with the domain. The user may change those the MDM doesn't
+     * set, and then approves the server; a new domain puts them back to their defaults.
+     */
     private static final String[] SERVER_KEYS = {XmppSettings.KEY_HOST, XmppSettings.KEY_PORT,
             XmppSettings.KEY_USE_TAK_CREDENTIALS, XmppSettings.KEY_TAK_SERVER,
             XmppSettings.KEY_USE_TAK_TRUSTSTORE, XmppSettings.KEY_USE_ANDROID_CA_STORE,
             XmppSettings.KEY_TRUSTED_CA};
 
-    /** A key the MDM keeps at its default: absent from the preferences. */
-    static final Object DEFAULT = new Object();
-
     /** No managed configuration. */
     public static final AppConfig NONE =
             new AppConfig(Collections.emptyMap(), false, null, false);
 
-    /** Preference key to a Boolean, a String or {@link #DEFAULT}. */
+    /** Preference key to a Boolean or a String. */
     private final Map<String, Object> values;
     private final boolean managesLogin;
     /** Where the managed values send the credentials; null unless the MDM sets the domain. */
@@ -203,15 +203,8 @@ public final class AppConfig {
             Log.w(TAG, "the managed XMPP login is unused: the TAK server credentials are on");
         }
 
-        ServerIdentity server = null;
-        if (values.containsKey(XmppSettings.KEY_DOMAIN)) {
-            for (final String key : SERVER_KEYS) {
-                if (!values.containsKey(key)) {
-                    values.put(key, DEFAULT);
-                }
-            }
-            server = serverOf(values, ca);
-        }
+        final ServerIdentity server = values.containsKey(XmppSettings.KEY_DOMAIN)
+                ? serverOf(values, ca) : null;
 
         final boolean savedLogin = managesLogin && XmppSettings.ensureLogin(username, password);
         if (savedLogin) {
@@ -241,8 +234,9 @@ public final class AppConfig {
     }
 
     /**
-     * The server the managed values connect to: what {@link ServerIdentity#of} would read.
-     * Without a managed TAK server, its TAK server is null: any.
+     * The server the managed values connect to, with the defaults of those not managed: what
+     * {@link ServerIdentity#of} would read. Without a managed TAK server, its TAK server is
+     * null: any.
      */
     private static ServerIdentity serverOf(final Map<String, Object> values, final File ca) {
         final Object host = values.get(XmppSettings.KEY_HOST);
@@ -356,8 +350,10 @@ public final class AppConfig {
                 final String key = keys.next();
                 final Object value = v.get(key);
                 if (value == JSONObject.NULL) {
-                    values.put(key, DEFAULT);
-                } else if (value instanceof Boolean) {
+                    // up to 0.20.0, a key kept at its default because the domain was managed
+                    continue;
+                }
+                if (value instanceof Boolean) {
                     values.put(key, value);
                 } else {
                     values.put(key, String.valueOf(value));
@@ -376,7 +372,7 @@ public final class AppConfig {
         try {
             final JSONObject v = new JSONObject();
             for (final Map.Entry<String, Object> e : values.entrySet()) {
-                v.put(e.getKey(), e.getValue() == DEFAULT ? JSONObject.NULL : e.getValue());
+                v.put(e.getKey(), e.getValue());
             }
             final JSONObject o = new JSONObject().put("values", v).put("login", managesLogin);
             if (server != null) {
@@ -393,7 +389,8 @@ public final class AppConfig {
 
     /**
      * Writes the managed values into ATAK's preferences, and puts the keys {@code previous}
-     * managed and this doesn't back to their defaults. Main thread.
+     * managed and this doesn't back to their defaults. A new domain does the same to the
+     * server settings it doesn't manage: they were another server's. Main thread.
      */
     public void applyTo(final SharedPreferences prefs, final AppConfig previous) {
         final SharedPreferences.Editor editor = prefs.edit();
@@ -402,6 +399,15 @@ public final class AppConfig {
             if (!values.containsKey(key) && prefs.contains(key)) {
                 editor.remove(key);
                 changed = true;
+            }
+        }
+        final Object domain = values.get(XmppSettings.KEY_DOMAIN);
+        if (domain != null && !matches(prefs, XmppSettings.KEY_DOMAIN, domain)) {
+            for (final String key : SERVER_KEYS) {
+                if (!values.containsKey(key) && prefs.contains(key)) {
+                    editor.remove(key);
+                    changed = true;
+                }
             }
         }
         for (final Map.Entry<String, Object> e : values.entrySet()) {
@@ -430,9 +436,6 @@ public final class AppConfig {
 
     private static boolean matches(final SharedPreferences prefs, final String key,
             final Object value) {
-        if (value == DEFAULT) {
-            return !prefs.contains(key);
-        }
         try {
             if (value instanceof Boolean) {
                 return prefs.contains(key) && prefs.getBoolean(key, false) == (Boolean) value;
@@ -446,9 +449,7 @@ public final class AppConfig {
 
     private static void put(final SharedPreferences.Editor editor, final String key,
             final Object value) {
-        if (value == DEFAULT) {
-            editor.remove(key);
-        } else if (value instanceof Boolean) {
+        if (value instanceof Boolean) {
             editor.putBoolean(key, (Boolean) value);
         } else {
             editor.putString(key, (String) value);
@@ -470,12 +471,18 @@ public final class AppConfig {
     }
 
     /**
-     * Whether the MDM's settings connect to {@code other}, which needs no approval then. Any
-     * TAK server's credentials, unless the MDM names the TAK server.
+     * Whether the MDM's settings connect to {@code other}, which needs no approval then. With
+     * TAK credentials: those of the TAK server the MDM names, or else of any chosen
+     * automatically, but not of one the preferences name ({@code chosenTakServer}).
      */
-    public boolean approves(final ServerIdentity other) {
-        return server != null && server.sameServer(other)
-                && (server.takServer == null || server.takServer.equals(other.takServer));
+    public boolean approves(final ServerIdentity other, @Nullable final String chosenTakServer) {
+        if (server == null || !server.sameServer(other)) {
+            return false;
+        }
+        if (server.takServer != null) {
+            return server.takServer.equals(other.takServer);
+        }
+        return !other.takCredentials || chosenTakServer == null;
     }
 
     /** Whether reading it stored a new login, which the account then uses. */

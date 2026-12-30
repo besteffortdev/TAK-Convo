@@ -546,10 +546,16 @@ After an upstream merge, a dependency change or a change to the host:
       messages still editable. `DEBUG_SET_PREF` on one of them logs "change undone", and the
       value stays. After an ATAK restart, the same;
     - the device's own server (`--es takconvo_xmpp_domain D --es
-      takconvo_xmpp_use_tak_credentials true`): it stays online, and a leftover
-      `takconvo_xmpp_host` is removed. Adding `--es takconvo_xmpp_use_android_ca_store true`:
-      "approved {...}" without a notification, still online. `DEBUG_SET_PREF` of
-      `takconvo_xmpp_host` or `takconvo_xmpp_trusted_ca`: "change undone", no approval asked;
+      takconvo_xmpp_use_tak_credentials true`): it stays online. With another
+      `takconvo_xmpp_domain` in the preferences before, a leftover `takconvo_xmpp_host` is
+      removed. Adding `--es takconvo_xmpp_use_android_ca_store true`: "approved {...}" without a
+      notification, still online. `DEBUG_SET_PREF` of it or of the domain: "change undone", no
+      approval asked;
+    - with only `--es takconvo_xmpp_domain D`: in the tool preferences the domain is greyed out;
+      the host, port, "Use TAK server credentials", TAK server, truststore, Android CA store and
+      CA certificate aren't. Changing one asks for approval, also a TAK server other than the
+      one in use; changing it back reconnects without a question. A change stays after an ATAK
+      restart;
     - a CA certificate with its line breaks, through the device's shell:
       `adb shell 'am broadcast -a ...DEBUG_APP_CONFIG --es takconvo_xmpp_domain D --es
       takconvo_xmpp_use_tak_truststore false --es takconvo_xmpp_trusted_ca_certificate

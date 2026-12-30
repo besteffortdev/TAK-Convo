@@ -152,7 +152,8 @@ opens.
 = Settings
 *Settings › Tool Preferences › TAK Convo*. Your administrator's settings file can set all of
 them. So can your device management (MDM): then they show greyed out, under _Managed by your
-organization_, and TAK Convo connects to the server they name without asking you.
+organization_, and TAK Convo connects to the server they name without asking you. If you change
+a server setting they left open, TAK Convo asks you to approve the server.
 
 #table(
   columns: (auto, 1fr),

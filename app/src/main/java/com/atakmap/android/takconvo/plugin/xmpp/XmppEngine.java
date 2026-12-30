@@ -487,7 +487,7 @@ public final class XmppEngine {
         lastProblem = settings.problem();
         final boolean connects = lastProblem == null
                 || lastProblem == XmppSettings.Problem.NO_TAK_CREDENTIALS;
-        if (connects && !isApproved(loaded.server)) {
+        if (connects && !isApproved(loaded)) {
             // a .pref file can change where the credentials go: the user approves it first
             Log.w(TAG, "not provisioning: the server settings changed");
             SensitiveLog.d(TAG, "waiting for approval of " + loaded.server);
@@ -576,11 +576,12 @@ public final class XmppEngine {
     }
 
     /**
-     * Whether the credentials may go to {@code server}: the user approved it, or is signing in
+     * Whether the credentials may go to the server read: the user approved it, or is signing in
      * to it, or the MDM set it. Approves on its own the one an account already logs in to, the
      * first time: that account was set up before approvals existed.
      */
-    private boolean isApproved(final ServerIdentity server) {
+    private boolean isApproved(final Loaded loaded) {
+        final ServerIdentity server = loaded.server;
         if (server == null || server.equals(approvedServer)) {
             return true;
         }
@@ -588,7 +589,7 @@ public final class XmppEngine {
             // no TAK server credentials yet: nothing new goes to the server
             return true;
         }
-        if (approveNext || appConfig.approves(server)
+        if (approveNext || appConfig.approves(server, loaded.settings.takServer)
                 || (approvedServer == null && loggedInTo(server))
                 || approvedWithoutTakServer(server)) {
             approve(server);

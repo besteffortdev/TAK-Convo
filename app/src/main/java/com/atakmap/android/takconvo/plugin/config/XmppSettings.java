@@ -130,6 +130,8 @@ public final class XmppSettings {
     public final boolean useAndroidCaStore;
     public final boolean usesTakCredentials;
     public final CredentialSource credentialSource;
+    /** The TAK server set as the one whose credentials to use, or null: automatic. */
+    public final String takServer;
     /** The TAK server the credentials belong to, or null. */
     public final String credentialOrigin;
     /** Username suggested on the login screen, or null. */
@@ -148,6 +150,7 @@ public final class XmppSettings {
             final Trust trust,
             final boolean usesTakCredentials,
             final CredentialSource credentialSource,
+            final String takServer,
             final String credentialOrigin,
             final String suggestedUsername,
             final Channels channels) {
@@ -162,6 +165,7 @@ public final class XmppSettings {
         this.useAndroidCaStore = trust.androidCaStore;
         this.usesTakCredentials = usesTakCredentials;
         this.credentialSource = credentialSource;
+        this.takServer = takServer;
         this.credentialOrigin = credentialOrigin;
         this.suggestedUsername = suggestedUsername;
         this.channelDiscovery = channels.discovery;
@@ -194,24 +198,24 @@ public final class XmppSettings {
             final TakCredentials tak = findTakCredentials(takServer, domain, host);
             if (tak != null) {
                 return new XmppSettings(enabled, domain, host, port, tak.username, tak.password,
-                        trust, true, CredentialSource.TAK_SERVER, tak.server, suggested,
-                        channels);
+                        trust, true, CredentialSource.TAK_SERVER, takServer, tak.server,
+                        suggested, channels);
             }
             Log.d(TAG, takServer != null ? "no credentials of the TAK server set yet"
                     : "no TAK server credentials available yet");
             return new XmppSettings(enabled, domain, host, port, null, null, trust,
-                    true, CredentialSource.NONE, null, suggested, channels);
+                    true, CredentialSource.NONE, takServer, null, suggested, channels);
         }
         final AtakAuthenticationCredentials login =
                 AtakAuthenticationDatabase.getCredentials(CREDENTIALS_TYPE);
         if (login != null && !Strings.isNullOrEmpty(login.username)
                 && !Strings.isNullOrEmpty(login.password)) {
             return new XmppSettings(enabled, domain, host, port, login.username.trim(),
-                    login.password, trust, false, CredentialSource.LOGIN, null, suggested,
-                    channels);
+                    login.password, trust, false, CredentialSource.LOGIN, takServer, null,
+                    suggested, channels);
         }
         return new XmppSettings(enabled, domain, host, port, null, null, trust,
-                false, CredentialSource.NONE, null, suggested, channels);
+                false, CredentialSource.NONE, takServer, null, suggested, channels);
     }
 
     private static final class Channels {
